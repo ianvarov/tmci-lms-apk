@@ -44,11 +44,18 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Calendar;
 
 public class MainActivity extends Activity {
 
     private static final String URL_DASHBOARD = "https://lms.tmci.uz/dashboard";
+    private static final String REMOTE_CSS_URL = "https://raw.githubusercontent.com/ianvarov/tmci-lms-apk/main/remote/theme.css";
+    private static final String REMOTE_JS_URL = "https://raw.githubusercontent.com/ianvarov/tmci-lms-apk/main/remote/theme.js";
+
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int CAMERA_PERMISSION_REQUEST = 1002;
     private static final int LOCK_REQUEST = 1003;
@@ -59,6 +66,8 @@ public class MainActivity extends Activity {
     private static final String KEY_USER = "login_user";
     private static final String KEY_PASS = "login_pass";
     private static final String KEY_AUTO = "auto_login";
+    private static final String KEY_OTA_CSS = "ota_css";
+    private static final String KEY_OTA_JS = "ota_js";
 
     private static final int COLOR_PRIMARY = Color.parseColor("#881337");
     private static final int COLOR_ACCENT = Color.parseColor("#9F1239");
@@ -131,7 +140,6 @@ public class MainActivity extends Activity {
                 cal.set(Calendar.MINUTE, minute);
                 cal.set(Calendar.SECOND, 0);
                 cal.set(Calendar.MILLISECOND, 0);
-                // Darsdan 15 daqiqa oldin
                 long triggerAt = cal.getTimeInMillis() - (15 * 60 * 1000L);
                 if (triggerAt <= System.currentTimeMillis()) return;
 
@@ -218,7 +226,6 @@ public class MainActivity extends Activity {
         pbParams.gravity = Gravity.TOP;
         contentFrame.addView(progressBar, pbParams);
 
-        // Pull-to-refresh floating spinner
         pullIndicator = new ProgressBar(this);
         pullIndicator.setVisibility(View.GONE);
         FrameLayout.LayoutParams pullParams = new FrameLayout.LayoutParams(dp(38), dp(38));
@@ -268,6 +275,7 @@ public class MainActivity extends Activity {
 
         configureWebView();
         setupPullToRefresh();
+        fetchRemoteThemeAsync();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -284,16 +292,75 @@ public class MainActivity extends Activity {
         handler.postDelayed(keepAliveTask, KEEP_ALIVE_MS);
     }
 
+    private void fetchRemoteThemeAsync() {
+        new Thread(() -> {
+            String css = downloadText(REMOTE_CSS_URL + "?t=" + System.currentTimeMillis());
+            String js = downloadText(REMOTE_JS_URL + "?t=" + System.currentTimeMillis());
+            SharedPreferences.Editor ed = prefs.edit();
+            boolean changed = false;
+            if (css != null && css.length() > 20) {
+                ed.putString(KEY_OTA_CSS, css);
+                changed = true;
+            }
+            if (js != null && js.length() > 20) {
+                ed.putString(KEY_OTA_JS, js);
+                changed = true;
+            }
+            if (changed) {
+                ed.apply();
+                handler.post(this::injectAppTheme);
+            }
+        }).start();
+    }
+
+    private String downloadText(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setUseCaches(false);
+            if (conn.getResponseCode() != 200) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            br.close();
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void injectAppTheme() {
+        String css = prefs.getString(KEY_OTA_CSS, "");
+        String remoteJs = prefs.getString(KEY_OTA_JS, "");
+
+        if (!css.isEmpty()) {
+            String cssInjector = "(function(){"
+                    + "var id='tmci-native-theme';"
+                    + "var s=document.getElementById(id);"
+                    + "if(!s){s=document.createElement('style');s.id=id;document.head.appendChild(s);}"
+                    + "s.textContent=" + JSONObject.quote(css) + ";"
+                    + "})();";
+            webView.evaluateJavascript(cssInjector, null);
+        }
+
+        if (!remoteJs.isEmpty()) {
+            webView.evaluateJavascript(remoteJs, null);
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private void setupPullToRefresh() {
         webView.setOnTouchListener((v, event) -> {
             switch (event.getAction()) {
                 case MotionEvent.ACTION_DOWN:
-                    if (webView.getScrollY() == 0) {
-                        pullStartY = event.getRawY();
-                    } else {
-                        pullStartY = -1f;
-                    }
+                    pullStartY = (webView.getScrollY() == 0) ? event.getRawY() : -1f;
                     isPulling = false;
                     break;
                 case MotionEvent.ACTION_MOVE:
@@ -302,8 +369,7 @@ public class MainActivity extends Activity {
                         if (dy > dp(45)) {
                             isPulling = true;
                             pullIndicator.setVisibility(View.VISIBLE);
-                            float clamped = Math.min(dy - dp(45), dp(70));
-                            pullIndicator.setTranslationY(clamped);
+                            pullIndicator.setTranslationY(Math.min(dy - dp(45), dp(70)));
                         }
                     }
                     break;
@@ -312,6 +378,7 @@ public class MainActivity extends Activity {
                     if (isPulling && (event.getRawY() - pullStartY) > dp(115)) {
                         webView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                         pullIndicator.setTranslationY(dp(12));
+                        fetchRemoteThemeAsync();
                         webView.reload();
                         handler.postDelayed(() -> pullIndicator.setVisibility(View.GONE), 900);
                     } else {
@@ -383,149 +450,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void injectAppTheme() {
-        String css = ""
-                + "@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');"
-                + "@keyframes tmciFadeIn{ from{ opacity:0; transform:translateY(5px); } to{ opacity:1; transform:translateY(0); } }"
-                + "*{ -webkit-tap-highlight-color:transparent !important; box-sizing:border-box; font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif !important; }"
-                + "html,body{ -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; padding-bottom:92px !important; }"
-                + "main{ animation:tmciFadeIn .2s ease-out !important; }"
-                + "::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important; }"
-                + "h1,h2,h3{ letter-spacing:-0.025em !important; font-weight:700 !important; }"
-                + "button,a,input,select,textarea{ transition:transform .12s cubic-bezier(.2,.8,.2,1), opacity .12s ease !important; }"
-                + "button:active,a:active{ transform:scale(0.95) !important; opacity:0.88 !important; }"
-                + "button,.btn,[type='submit']{ border-radius:14px !important; font-weight:600 !important; }"
-                + "input,select,textarea{ border-radius:14px !important; }"
-                + ".tmci-snow-hidden{ display:none !important; opacity:0 !important; visibility:hidden !important; }"
-                + ".tmci-accent-bg{ background-color:#9F1239 !important; color:#FFFFFF !important; }"
-                + ".tmci-accent-soft{ background-color:rgba(159,18,57,0.12) !important; color:#9F1239 !important; }"
-                + ".tmci-accent-text{ color:#9F1239 !important; }"
-                + ".tmci-floating-dock{"
-                + "  left:12px !important; right:12px !important; bottom:10px !important; width:auto !important;"
-                + "  border-radius:24px !important;"
-                + "  backdrop-filter:blur(22px) !important; -webkit-backdrop-filter:blur(22px) !important;"
-                + "  padding:6px 6px !important;"
-                + "}"
-                + ".tmci-floating-dock a, .tmci-floating-dock button{"
-                + "  font-size:11px !important; font-weight:600 !important; white-space:nowrap !important;"
-                + "  letter-spacing:-0.01em !important; border-radius:16px !important;"
-                + "}"
-                + "html:not(.dark) body{ background:#F1F5F9 !important; color:#0F172A !important; }"
-                + "html:not(.dark) .tmci-floating-dock{ background:rgba(255,255,255,0.92) !important; box-shadow:0 10px 30px rgba(15,23,42,0.12), 0 0 0 1px rgba(226,232,240,0.9) !important; }"
-                + "html.dark body{ background:#0B0D17 !important; color:#F1F5F9 !important; }"
-                + "html.dark .tmci-floating-dock{ background:rgba(20,24,42,0.88) !important; box-shadow:0 12px 34px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.08) !important; }"
-                + "main .rounded-lg, main .rounded-xl, main .rounded-2xl, .card{ border-radius:20px !important; }";
-
-        String js = "(function(){"
-                + "var id='tmci-native-theme';"
-                + "var s=document.getElementById(id);"
-                + "if(!s){s=document.createElement('style');s.id=id;document.head.appendChild(s);}"
-                + "s.textContent=" + JSONObject.quote(css) + ";"
-
-                + "var labelMap=["
-                + "  ['Bosh sahifa','Asosiy'],"
-                + "  ['Dars jadvali','Jadval'],"
-                + "  ['Mening fanlarim','Fanlar'],"
-                + "  ['Mening baholarim','Baholar'],"
-                + "  ['Baholarim','Baholar'],"
-                + "  ['Fanlarim','Fanlar']"
-                + "];"
-
-                + "function isBurgundy(c){"
-                + "  var m=/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c||'');"
-                + "  if(!m) return false;"
-                + "  var r=+m[1], g=+m[2], b=+m[3], a=m[4]!==undefined?+m[4]:1;"
-                + "  return a>0.5 && r>=110 && r<=190 && g<=65 && b>=35 && b<=110 && r>g*2;"
-                + "}"
-
-                + "function isSoftBurgundy(c){"
-                + "  var m=/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c||'');"
-                + "  if(!m) return false;"
-                + "  var r=+m[1], g=+m[2], b=+m[3];"
-                + "  return (r>=230 && g>=205 && g<=240 && b>=215 && b<=242 && r>g+8);"
-                + "}"
-
-                + "function recolorAccents(){"
-                + "  var els=document.querySelectorAll('a,button,span,svg,div');"
-                + "  var max=Math.min(els.length, 400);"
-                + "  for(var i=0;i<max;i++){"
-                + "    var el=els[i];"
-                + "    var cs=window.getComputedStyle(el);"
-                + "    if(isBurgundy(cs.backgroundColor)){ el.classList.add('tmci-accent-bg'); }"
-                + "    else if(isSoftBurgundy(cs.backgroundColor)){ el.classList.add('tmci-accent-soft'); }"
-                + "    if(isBurgundy(cs.color)){ el.classList.add('tmci-accent-text'); }"
-                + "  }"
-                + "}"
-
-                + "function scanScheduleAndNotify(){"
-                + "  if(window.__tmciScheduled || !window.TMCIApp || !location.pathname.includes('dashboard')) return;"
-                + "  window.__tmciScheduled=true;"
-                + "  var rows=document.querySelectorAll('a,li,div');"
-                + "  var found={};"
-                + "  for(var i=0;i<rows.length;i++){"
-                + "    var txt=(rows[i].innerText||'').replace(/\\s+/g,' ').trim();"
-                + "    if(txt.length>8 && txt.length<80){"
-                + "      var m=/^(\\d{1,2}:\\d{2})(?:-\\d{1,2}:\\d{2})?\\s+(.{3,40})/.exec(txt);"
-                + "      if(m && !found[m[1]]){"
-                + "        found[m[1]]=true;"
-                + "        window.TMCIApp.scheduleClass(m[1], m[2]);"
-                + "      }"
-                + "    }"
-                + "  }"
-                + "}"
-
-                + "function polishUI(){"
-                + "  document.querySelectorAll('canvas').forEach(function(c){"
-                + "    var cs=window.getComputedStyle(c);"
-                + "    var r=c.getBoundingClientRect();"
-                + "    if(cs.pointerEvents==='none' && r.width>window.innerWidth*0.7 && r.height>window.innerHeight*0.5){"
-                + "      c.classList.add('tmci-snow-hidden');"
-                + "    }"
-                + "  });"
-                + "  document.querySelectorAll('nav, [role=\"navigation\"], .fixed.bottom-0').forEach(function(el){"
-                + "    var r=el.getBoundingClientRect();"
-                + "    if(r.height>30 && r.height<120 && r.bottom >= window.innerHeight - 40){"
-                + "      el.classList.add('tmci-floating-dock');"
-                + "    }"
-                + "  });"
-                + "  var nodes=document.querySelectorAll('a,button,span,p,div');"
-                + "  for(var i=0;i<nodes.length;i++){"
-                + "    var n=nodes[i];"
-                + "    if(n.children.length>0) continue;"
-                + "    var t=(n.textContent||'').trim();"
-                + "    if(!t) continue;"
-                + "    for(var j=0;j<labelMap.length;j++){"
-                + "      if(t===labelMap[j][0]){ n.textContent=labelMap[j][1]; break; }"
-                + "    }"
-                + "  }"
-                + "  "
-                + "  scanScheduleAndNotify();"
-                + "}"
-
-                + "if(!window.__tmciHapticBound){"
-                + "  window.__tmciHapticBound=true;"
-                + "  document.addEventListener('click',function(e){"
-                + "    if(e.target && e.target.closest && e.target.closest('a,button')){"
-                + "      if(window.TMCIApp) window.TMCIApp.haptic();"
-                + "    }"
-                + "  },true);"
-                + "}"
-
-                + "polishUI();"
-                + "if(!window.__tmciObserver){"
-                + "  window.__tmciObserver=new MutationObserver(function(){"
-                + "    clearTimeout(window.__tmciPolishTimer);"
-                + "    window.__tmciPolishTimer=setTimeout(polishUI,140);"
-                + "  });"
-                + "  if(document.body){"
-                + "    window.__tmciObserver.observe(document.body,{childList:true,subtree:true});"
-                + "  }"
-                + "}"
-                + "})();";
-
-        webView.evaluateJavascript(js, null);
-    }
-
     private LinearLayout buildReloginOverlay(boolean dark, int bgColor) {
         LinearLayout overlay = new LinearLayout(this);
         overlay.setOrientation(LinearLayout.VERTICAL);
@@ -568,7 +492,7 @@ public class MainActivity extends Activity {
 
         TextView sub = new TextView(this);
         sub.setText("Talabalar portali");
-        sub.setTextColor(Color.parseColor("#CBD5E1"));
+        sub.setTextColor(Color.parseColor("#FFE4E6"));
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setGravity(Gravity.CENTER);
         sub.setPadding(0, dp(6), 0, 0);

@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: [ "main" ]
+    paths-ignore:
+      - 'remote/**'
   workflow_dispatch:
 
 jobs:
@@ -20,9 +22,19 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Release Keystore
+      - name: Restore Release Keystore
+        uses: actions/cache@v4
+        id: ks-cache
+        with:
+          path: app/release.keystore
+          key: tmci-lms-permanent-keystore-v1
+
+      - name: Generate Release Keystore if missing
+        if: steps.ks-cache.outputs.cache-hit != 'true'
         run: |
-          keytool -genkeypair -v -keystore app/release.keystore -alias tmci -keyalg RSA -keysize 2048 -validity 10000 -storepass tmci123456 -keypass tmci123456 -dname "CN=TMCI LMS, O=TMCI, L=Tashkent, C=UZ"
+          if [ ! -f app/release.keystore ]; then
+            keytool -genkeypair -v -keystore app/release.keystore -alias tmci -keyalg RSA -keysize 2048 -validity 10000 -storepass tmci123456 -keypass tmci123456 -dname "CN=TMCI LMS, O=TMCI, L=Tashkent, C=UZ"
+          fi
 
       - name: Accept licenses & build Release APK
         run: |
