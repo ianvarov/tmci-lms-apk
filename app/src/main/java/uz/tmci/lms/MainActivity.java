@@ -60,8 +60,8 @@ public class MainActivity extends Activity {
     private static final String KEY_PASS = "login_pass";
     private static final String KEY_AUTO = "auto_login";
 
-    private static final int COLOR_PRIMARY = Color.parseColor("#1E3A8A");
-    private static final int COLOR_ACCENT = Color.parseColor("#2563EB");
+    private static final int COLOR_PRIMARY = Color.parseColor("#881337");
+    private static final int COLOR_ACCENT = Color.parseColor("#9F1239");
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -397,9 +397,9 @@ public class MainActivity extends Activity {
                 + "button,.btn,[type='submit']{ border-radius:14px !important; font-weight:600 !important; }"
                 + "input,select,textarea{ border-radius:14px !important; }"
                 + ".tmci-snow-hidden{ display:none !important; opacity:0 !important; visibility:hidden !important; }"
-                + ".tmci-accent-bg{ background-color:#2563EB !important; color:#FFFFFF !important; }"
-                + ".tmci-accent-soft{ background-color:rgba(37,99,235,0.14) !important; color:#2563EB !important; }"
-                + ".tmci-accent-text{ color:#2563EB !important; }"
+                + ".tmci-accent-bg{ background-color:#9F1239 !important; color:#FFFFFF !important; }"
+                + ".tmci-accent-soft{ background-color:rgba(159,18,57,0.12) !important; color:#9F1239 !important; }"
+                + ".tmci-accent-text{ color:#9F1239 !important; }"
                 + ".tmci-floating-dock{"
                 + "  left:12px !important; right:12px !important; bottom:10px !important; width:auto !important;"
                 + "  border-radius:24px !important;"
@@ -498,7 +498,7 @@ public class MainActivity extends Activity {
                 + "      if(t===labelMap[j][0]){ n.textContent=labelMap[j][1]; break; }"
                 + "    }"
                 + "  }"
-                + "  recolorAccents();"
+                + "  "
                 + "  scanScheduleAndNotify();"
                 + "}"
 
