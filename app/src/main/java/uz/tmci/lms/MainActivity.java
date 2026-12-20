@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPermissionRequest;
     private String lastFailedUrl = URL_DASHBOARD;
     private boolean splashDismissed = false;
-    private boolean unlockedThisSession = false;
+    private boolean unlockedThisSession = true;
     private long lastAutoLoginAt = 0;
 
     private float pullStartY = -1f;
@@ -285,7 +285,7 @@ public class MainActivity extends Activity {
             webView.loadUrl(URL_DASHBOARD);
             handler.postDelayed(() -> {
                 dismissSplash();
-                promptBiometricLockIfNeeded();
+                
             }, 1800);
         }
 
