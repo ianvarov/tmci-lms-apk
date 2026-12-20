@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -51,11 +52,7 @@ public class MainActivity extends Activity {
     private static final String KEY_AUTO = "auto_login";
 
     private static final int COLOR_PRIMARY = Color.parseColor("#1E3A8A");
-    private static final int COLOR_ACCENT = Color.parseColor("#2563EB");
-    private static final int COLOR_BG = Color.parseColor("#F1F5F9");
-    private static final int COLOR_TEXT = Color.parseColor("#0F172A");
-    private static final int COLOR_MUTED = Color.parseColor("#64748B");
-    private static final int COLOR_DIVIDER = Color.parseColor("#E2E8F0");
+    private static final int COLOR_ACCENT = Color.parseColor("#3B82F6");
 
     private WebView webView;
     private ProgressBar progressBar;
@@ -98,6 +95,11 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean isSystemDark() {
+        int mode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -105,26 +107,31 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
-        getWindow().setStatusBarColor(COLOR_BG);
-        getWindow().setNavigationBarColor(COLOR_BG);
-        int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        boolean dark = isSystemDark();
+        int bgColor = dark ? Color.parseColor("#0B0D17") : Color.parseColor("#F1F5F9");
+
+        getWindow().setStatusBarColor(bgColor);
+        getWindow().setNavigationBarColor(bgColor);
+        if (!dark) {
+            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            getWindow().getDecorView().setSystemUiVisibility(flags);
         }
-        getWindow().getDecorView().setSystemUiVisibility(flags);
 
         FrameLayout outerRoot = new FrameLayout(this);
-        outerRoot.setBackgroundColor(COLOR_BG);
+        outerRoot.setBackgroundColor(bgColor);
 
         FrameLayout contentFrame = new FrameLayout(this);
         contentFrame.setFitsSystemWindows(true);
-        contentFrame.setBackgroundColor(COLOR_BG);
+        contentFrame.setBackgroundColor(bgColor);
 
         webView = new WebView(this);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setBackgroundColor(COLOR_BG);
+        webView.setBackgroundColor(bgColor);
         contentFrame.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -143,14 +150,14 @@ public class MainActivity extends Activity {
         pbParams.gravity = Gravity.TOP;
         contentFrame.addView(progressBar, pbParams);
 
-        reloginOverlay = buildReloginOverlay();
+        reloginOverlay = buildReloginOverlay(dark, bgColor);
         reloginOverlay.setVisibility(View.GONE);
         contentFrame.addView(reloginOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
 
-        errorLayout = buildErrorScreen();
+        errorLayout = buildErrorScreen(dark, bgColor);
         errorLayout.setVisibility(View.GONE);
         contentFrame.addView(errorLayout, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -186,40 +193,33 @@ public class MainActivity extends Activity {
     private void injectAppTheme() {
         String css = ""
                 + "@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');"
-                + "@keyframes tmciFadeIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }"
+                + "@keyframes tmciFadeIn{ from{ opacity:0; transform:translateY(5px); } to{ opacity:1; transform:translateY(0); } }"
                 + "*{ -webkit-tap-highlight-color:transparent !important; box-sizing:border-box; font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif !important; }"
-                + "html,body{ background:#F1F5F9 !important; color:#0F172A !important; -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; padding-bottom:84px !important; }"
-                + "main{ animation:tmciFadeIn .22s ease-out !important; }"
+                + "html,body{ -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; padding-bottom:88px !important; }"
+                + "main{ animation:tmciFadeIn .2s ease-out !important; }"
                 + "::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important; }"
-                + "h1,h2,h3{ letter-spacing:-0.025em !important; font-weight:700 !important; color:#0F172A !important; }"
-                + "button,a,input,select,textarea{ transition:transform .12s cubic-bezier(.2,.8,.2,1), opacity .12s ease, box-shadow .18s ease !important; }"
+                + "h1,h2,h3{ letter-spacing:-0.025em !important; font-weight:700 !important; }"
+                + "button,a,input,select,textarea{ transition:transform .12s cubic-bezier(.2,.8,.2,1), opacity .12s ease !important; }"
                 + "button:active,a:active{ transform:scale(0.95) !important; opacity:0.88 !important; }"
                 + "button,.btn,[type='submit']{ border-radius:14px !important; font-weight:600 !important; }"
-                + "input,select,textarea{ border-radius:14px !important; border-color:#E2E8F0 !important; background:#FFFFFF !important; }"
-                + "main .bg-white, main .rounded-lg, main .rounded-xl, main .rounded-2xl, .card{"
-                + "  border-radius:20px !important;"
-                + "  border:1px solid rgba(226,232,240,0.85) !important;"
-                + "  box-shadow:0 4px 20px rgba(15,23,42,0.05) !important;"
-                + "}"
-                + "header, .top-bar{"
-                + "  background:rgba(241,245,249,0.86) !important;"
-                + "  backdrop-filter:blur(16px) !important;"
-                + "  -webkit-backdrop-filter:blur(16px) !important;"
-                + "  border-bottom:1px solid rgba(226,232,240,0.6) !important;"
-                + "}"
+                + "input,select,textarea{ border-radius:14px !important; }"
+                + ".tmci-snow-hidden{ display:none !important; opacity:0 !important; visibility:hidden !important; }"
                 + ".tmci-floating-dock{"
                 + "  left:12px !important; right:12px !important; bottom:10px !important; width:auto !important;"
                 + "  border-radius:24px !important;"
-                + "  background:rgba(255,255,255,0.92) !important;"
-                + "  backdrop-filter:blur(20px) !important;"
-                + "  -webkit-backdrop-filter:blur(20px) !important;"
-                + "  box-shadow:0 10px 30px rgba(15,23,42,0.12), 0 0 0 1px rgba(226,232,240,0.9) !important;"
+                + "  backdrop-filter:blur(22px) !important; -webkit-backdrop-filter:blur(22px) !important;"
+                + "  box-shadow:0 12px 32px rgba(0,0,0,0.22) !important;"
                 + "  padding:6px 6px !important;"
                 + "}"
                 + ".tmci-floating-dock a, .tmci-floating-dock button{"
                 + "  font-size:11px !important; font-weight:600 !important; white-space:nowrap !important;"
                 + "  letter-spacing:-0.01em !important; border-radius:16px !important;"
-                + "}";
+                + "}"
+                + "html:not(.dark) body{ background:#F1F5F9 !important; color:#0F172A !important; }"
+                + "html:not(.dark) .tmci-floating-dock{ background:rgba(255,255,255,0.92) !important; box-shadow:0 10px 30px rgba(15,23,42,0.12), 0 0 0 1px rgba(226,232,240,0.9) !important; }"
+                + "html.dark body{ background:#0B0D17 !important; color:#F1F5F9 !important; }"
+                + "html.dark .tmci-floating-dock{ background:rgba(20,24,42,0.88) !important; box-shadow:0 12px 34px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.08) !important; }"
+                + "main .rounded-lg, main .rounded-xl, main .rounded-2xl, .card{ border-radius:20px !important; }";
 
         String js = "(function(){"
                 + "var id='tmci-native-theme';"
@@ -233,12 +233,17 @@ public class MainActivity extends Activity {
                 + "  ['Mening fanlarim','Fanlar'],"
                 + "  ['Mening baholarim','Baholar'],"
                 + "  ['Baholarim','Baholar'],"
-                + "  ['Fanlarim','Fanlar'],"
-                + "  ['Davomat','Davomat'],"
-                + "  ['Orqaga','Orqaga']"
+                + "  ['Fanlarim','Fanlar']"
                 + "];"
 
                 + "function polishUI(){"
+                + "  document.querySelectorAll('canvas').forEach(function(c){"
+                + "    var cs=window.getComputedStyle(c);"
+                + "    var r=c.getBoundingClientRect();"
+                + "    if(cs.pointerEvents==='none' && r.width>window.innerWidth*0.7 && r.height>window.innerHeight*0.5){"
+                + "      c.classList.add('tmci-snow-hidden');"
+                + "    }"
+                + "  });"
                 + "  document.querySelectorAll('nav, [role=\"navigation\"], .fixed.bottom-0').forEach(function(el){"
                 + "    var r=el.getBoundingClientRect();"
                 + "    if(r.height>30 && r.height<120 && r.bottom >= window.innerHeight - 40){"
@@ -275,16 +280,16 @@ public class MainActivity extends Activity {
         webView.evaluateJavascript(js, null);
     }
 
-    private LinearLayout buildReloginOverlay() {
+    private LinearLayout buildReloginOverlay(boolean dark, int bgColor) {
         LinearLayout overlay = new LinearLayout(this);
         overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setGravity(Gravity.CENTER);
-        overlay.setBackgroundColor(COLOR_BG);
+        overlay.setBackgroundColor(bgColor);
 
         ProgressBar spinner = new ProgressBar(this);
         TextView text = new TextView(this);
         text.setText("Kirilmoqda...");
-        text.setTextColor(COLOR_TEXT);
+        text.setTextColor(dark ? Color.WHITE : Color.parseColor("#0F172A"));
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         text.setPadding(0, dp(14), 0, 0);
 
@@ -342,11 +347,11 @@ public class MainActivity extends Activity {
                 .start();
     }
 
-    private LinearLayout buildErrorScreen() {
+    private LinearLayout buildErrorScreen(boolean dark, int bgColor) {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
-        layout.setBackgroundColor(COLOR_BG);
+        layout.setBackgroundColor(bgColor);
         layout.setPadding(dp(28), dp(28), dp(28), dp(28));
 
         LinearLayout card = new LinearLayout(this);
@@ -354,9 +359,9 @@ public class MainActivity extends Activity {
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(28), dp(32), dp(28), dp(32));
         GradientDrawable cardBg = new GradientDrawable();
-        cardBg.setColor(Color.WHITE);
+        cardBg.setColor(dark ? Color.parseColor("#14182A") : Color.WHITE);
         cardBg.setCornerRadius(dp(20));
-        cardBg.setStroke(dp(1), COLOR_DIVIDER);
+        cardBg.setStroke(dp(1), dark ? Color.parseColor("#2A304A") : Color.parseColor("#E2E8F0"));
         card.setBackground(cardBg);
 
         TextView emoji = new TextView(this);
@@ -369,14 +374,14 @@ public class MainActivity extends Activity {
         title.setText("Internet aloqasi yo'q");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(COLOR_TEXT);
+        title.setTextColor(dark ? Color.WHITE : Color.parseColor("#0F172A"));
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(12), 0, dp(6));
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Aloqani tekshirib, qayta urinib ko'ring.");
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        subtitle.setTextColor(COLOR_MUTED);
+        subtitle.setTextColor(dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
         subtitle.setGravity(Gravity.CENTER);
         subtitle.setPadding(0, 0, 0, dp(22));
 
@@ -386,7 +391,7 @@ public class MainActivity extends Activity {
         retryBtn.setTextColor(Color.WHITE);
         retryBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         GradientDrawable btnBg = new GradientDrawable();
-        btnBg.setColor(COLOR_PRIMARY);
+        btnBg.setColor(COLOR_ACCENT);
         btnBg.setCornerRadius(dp(14));
         retryBtn.setBackground(btnBg);
         retryBtn.setPadding(dp(28), dp(12), dp(28), dp(12));
