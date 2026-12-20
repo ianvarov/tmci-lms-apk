@@ -51,8 +51,8 @@ public class MainActivity extends Activity {
     private static final String KEY_AUTO = "auto_login";
 
     private static final int COLOR_PRIMARY = Color.parseColor("#1E3A8A");
-    private static final int COLOR_ACCENT = Color.parseColor("#3B82F6");
-    private static final int COLOR_BG = Color.parseColor("#F8FAFC");
+    private static final int COLOR_ACCENT = Color.parseColor("#2563EB");
+    private static final int COLOR_BG = Color.parseColor("#F1F5F9");
     private static final int COLOR_TEXT = Color.parseColor("#0F172A");
     private static final int COLOR_MUTED = Color.parseColor("#64748B");
     private static final int COLOR_DIVIDER = Color.parseColor("#E2E8F0");
@@ -105,8 +105,8 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
-        getWindow().setStatusBarColor(Color.parseColor("#F8FAFC"));
-        getWindow().setNavigationBarColor(Color.WHITE);
+        getWindow().setStatusBarColor(COLOR_BG);
+        getWindow().setNavigationBarColor(COLOR_BG);
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
@@ -114,16 +114,17 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
 
         FrameLayout outerRoot = new FrameLayout(this);
-        outerRoot.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        outerRoot.setBackgroundColor(COLOR_BG);
 
         FrameLayout contentFrame = new FrameLayout(this);
         contentFrame.setFitsSystemWindows(true);
-        contentFrame.setBackgroundColor(Color.parseColor("#F8FAFC"));
+        contentFrame.setBackgroundColor(COLOR_BG);
 
         webView = new WebView(this);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setBackgroundColor(COLOR_BG);
         contentFrame.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -184,23 +185,93 @@ public class MainActivity extends Activity {
 
     private void injectAppTheme() {
         String css = ""
-                + "*{ -webkit-tap-highlight-color:transparent !important; box-sizing:border-box; }"
-                + "html,body{ background:#F8FAFC !important; color:#0F172A !important;"
-                + "  -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; }"
+                + "@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');"
+                + "@keyframes tmciFadeIn{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:translateY(0); } }"
+                + "*{ -webkit-tap-highlight-color:transparent !important; box-sizing:border-box; font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif !important; }"
+                + "html,body{ background:#F1F5F9 !important; color:#0F172A !important; -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; padding-bottom:84px !important; }"
+                + "main{ animation:tmciFadeIn .22s ease-out !important; }"
                 + "::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important; }"
-                + "button,a,input,select,textarea{ transition:transform .12s ease, opacity .12s ease, box-shadow .15s ease !important; }"
-                + "button:active,a:active{ transform:scale(0.97) !important; opacity:0.9 !important; }"
-                + "input,select,textarea{ border-radius:12px !important; }"
-                + "nav a,nav button,[role='navigation'] a{ white-space:nowrap !important; overflow:hidden !important; text-overflow:clip !important; font-size:10px !important; line-height:1.15 !important; letter-spacing:-0.2px !important; }"
-                + "main .rounded, main .rounded-lg, main .rounded-xl, main .rounded-2xl, .card{ border-radius:16px !important; box-shadow:0 2px 12px rgba(15,23,42,0.06) !important; }"
-                + "header{ backdrop-filter:blur(12px) !important; -webkit-backdrop-filter:blur(12px) !important; background:rgba(248,250,252,0.92) !important; }";
+                + "h1,h2,h3{ letter-spacing:-0.025em !important; font-weight:700 !important; color:#0F172A !important; }"
+                + "button,a,input,select,textarea{ transition:transform .12s cubic-bezier(.2,.8,.2,1), opacity .12s ease, box-shadow .18s ease !important; }"
+                + "button:active,a:active{ transform:scale(0.95) !important; opacity:0.88 !important; }"
+                + "button,.btn,[type='submit']{ border-radius:14px !important; font-weight:600 !important; }"
+                + "input,select,textarea{ border-radius:14px !important; border-color:#E2E8F0 !important; background:#FFFFFF !important; }"
+                + "main .bg-white, main .rounded-lg, main .rounded-xl, main .rounded-2xl, .card{"
+                + "  border-radius:20px !important;"
+                + "  border:1px solid rgba(226,232,240,0.85) !important;"
+                + "  box-shadow:0 4px 20px rgba(15,23,42,0.05) !important;"
+                + "}"
+                + "header, .top-bar{"
+                + "  background:rgba(241,245,249,0.86) !important;"
+                + "  backdrop-filter:blur(16px) !important;"
+                + "  -webkit-backdrop-filter:blur(16px) !important;"
+                + "  border-bottom:1px solid rgba(226,232,240,0.6) !important;"
+                + "}"
+                + ".tmci-floating-dock{"
+                + "  left:12px !important; right:12px !important; bottom:10px !important; width:auto !important;"
+                + "  border-radius:24px !important;"
+                + "  background:rgba(255,255,255,0.92) !important;"
+                + "  backdrop-filter:blur(20px) !important;"
+                + "  -webkit-backdrop-filter:blur(20px) !important;"
+                + "  box-shadow:0 10px 30px rgba(15,23,42,0.12), 0 0 0 1px rgba(226,232,240,0.9) !important;"
+                + "  padding:6px 6px !important;"
+                + "}"
+                + ".tmci-floating-dock a, .tmci-floating-dock button{"
+                + "  font-size:11px !important; font-weight:600 !important; white-space:nowrap !important;"
+                + "  letter-spacing:-0.01em !important; border-radius:16px !important;"
+                + "}";
 
         String js = "(function(){"
                 + "var id='tmci-native-theme';"
                 + "var s=document.getElementById(id);"
                 + "if(!s){s=document.createElement('style');s.id=id;document.head.appendChild(s);}"
                 + "s.textContent=" + JSONObject.quote(css) + ";"
+
+                + "var labelMap=["
+                + "  ['Bosh sahifa','Asosiy'],"
+                + "  ['Dars jadvali','Jadval'],"
+                + "  ['Mening fanlarim','Fanlar'],"
+                + "  ['Mening baholarim','Baholar'],"
+                + "  ['Baholarim','Baholar'],"
+                + "  ['Fanlarim','Fanlar'],"
+                + "  ['Davomat','Davomat'],"
+                + "  ['Orqaga','Orqaga']"
+                + "];"
+
+                + "function polishUI(){"
+                + "  document.querySelectorAll('nav, [role=\"navigation\"], .fixed.bottom-0').forEach(function(el){"
+                + "    var r=el.getBoundingClientRect();"
+                + "    if(r.height>30 && r.height<120 && r.bottom >= window.innerHeight - 40){"
+                + "      el.classList.add('tmci-floating-dock');"
+                + "    }"
+                + "  });"
+                + "  var nodes=document.querySelectorAll('a,button,span,p,div');"
+                + "  for(var i=0;i<nodes.length;i++){"
+                + "    var n=nodes[i];"
+                + "    if(n.children.length>0) continue;"
+                + "    var t=(n.textContent||'').trim();"
+                + "    if(!t) continue;"
+                + "    for(var j=0;j<labelMap.length;j++){"
+                + "      if(t===labelMap[j][0]){"
+                + "        n.textContent=labelMap[j][1];"
+                + "        break;"
+                + "      }"
+                + "    }"
+                + "  }"
+                + "}"
+
+                + "polishUI();"
+                + "if(!window.__tmciObserver){"
+                + "  window.__tmciObserver=new MutationObserver(function(){"
+                + "    clearTimeout(window.__tmciPolishTimer);"
+                + "    window.__tmciPolishTimer=setTimeout(polishUI,120);"
+                + "  });"
+                + "  if(document.body){"
+                + "    window.__tmciObserver.observe(document.body,{childList:true,subtree:true});"
+                + "  }"
+                + "}"
                 + "})();";
+
         webView.evaluateJavascript(js, null);
     }
 
@@ -208,7 +279,7 @@ public class MainActivity extends Activity {
         LinearLayout overlay = new LinearLayout(this);
         overlay.setOrientation(LinearLayout.VERTICAL);
         overlay.setGravity(Gravity.CENTER);
-        overlay.setBackgroundColor(Color.WHITE);
+        overlay.setBackgroundColor(COLOR_BG);
 
         ProgressBar spinner = new ProgressBar(this);
         TextView text = new TextView(this);
@@ -284,7 +355,7 @@ public class MainActivity extends Activity {
         card.setPadding(dp(28), dp(32), dp(28), dp(32));
         GradientDrawable cardBg = new GradientDrawable();
         cardBg.setColor(Color.WHITE);
-        cardBg.setCornerRadius(dp(18));
+        cardBg.setCornerRadius(dp(20));
         cardBg.setStroke(dp(1), COLOR_DIVIDER);
         card.setBackground(cardBg);
 
@@ -316,7 +387,7 @@ public class MainActivity extends Activity {
         retryBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         GradientDrawable btnBg = new GradientDrawable();
         btnBg.setColor(COLOR_PRIMARY);
-        btnBg.setCornerRadius(dp(12));
+        btnBg.setCornerRadius(dp(14));
         retryBtn.setBackground(btnBg);
         retryBtn.setPadding(dp(28), dp(12), dp(28), dp(12));
         retryBtn.setOnClickListener(v -> {
