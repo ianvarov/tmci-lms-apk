@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
-        getWindow().setStatusBarColor(Color.WHITE);
+        getWindow().setStatusBarColor(Color.parseColor("#F8FAFC"));
         getWindow().setNavigationBarColor(Color.WHITE);
         int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -114,13 +114,16 @@ public class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
 
         FrameLayout outerRoot = new FrameLayout(this);
-        outerRoot.setBackgroundColor(Color.WHITE);
+        outerRoot.setBackgroundColor(Color.parseColor("#F8FAFC"));
 
         FrameLayout contentFrame = new FrameLayout(this);
         contentFrame.setFitsSystemWindows(true);
-        contentFrame.setBackgroundColor(Color.WHITE);
+        contentFrame.setBackgroundColor(Color.parseColor("#F8FAFC"));
 
         webView = new WebView(this);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         contentFrame.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -177,6 +180,28 @@ public class MainActivity extends Activity {
         }
 
         handler.postDelayed(keepAliveTask, KEEP_ALIVE_MS);
+    }
+
+    private void injectAppTheme() {
+        String css = ""
+                + "*{ -webkit-tap-highlight-color:transparent !important; box-sizing:border-box; }"
+                + "html,body{ background:#F8FAFC !important; color:#0F172A !important;"
+                + "  -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; }"
+                + "::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important; }"
+                + "button,a,input,select,textarea{ transition:transform .12s ease, opacity .12s ease, box-shadow .15s ease !important; }"
+                + "button:active,a:active{ transform:scale(0.97) !important; opacity:0.9 !important; }"
+                + "input,select,textarea{ border-radius:12px !important; }"
+                + "nav a,nav button,[role='navigation'] a{ white-space:nowrap !important; overflow:hidden !important; text-overflow:clip !important; font-size:10px !important; line-height:1.15 !important; letter-spacing:-0.2px !important; }"
+                + "main .rounded, main .rounded-lg, main .rounded-xl, main .rounded-2xl, .card{ border-radius:16px !important; box-shadow:0 2px 12px rgba(15,23,42,0.06) !important; }"
+                + "header{ backdrop-filter:blur(12px) !important; -webkit-backdrop-filter:blur(12px) !important; background:rgba(248,250,252,0.92) !important; }";
+
+        String js = "(function(){"
+                + "var id='tmci-native-theme';"
+                + "var s=document.getElementById(id);"
+                + "if(!s){s=document.createElement('style');s.id=id;document.head.appendChild(s);}"
+                + "s.textContent=" + JSONObject.quote(css) + ";"
+                + "})();";
+        webView.evaluateJavascript(js, null);
     }
 
     private LinearLayout buildReloginOverlay() {
@@ -434,9 +459,15 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                injectAppTheme();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 progressBar.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
+                injectAppTheme();
                 dismissSplash();
                 handleLoginPage(url);
             }
