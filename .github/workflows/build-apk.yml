@@ -20,13 +20,17 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Accept licenses & build Debug APK
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v -keystore app/release.keystore -alias tmci -keyalg RSA -keysize 2048 -validity 10000 -storepass tmci123456 -keypass tmci123456 -dname "CN=TMCI LMS, O=TMCI, L=Tashkent, C=UZ"
+
+      - name: Accept licenses & build Release APK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          gradle assembleDebug --no-daemon
+          gradle assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: TMCI-LMS-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: TMCI-LMS-RELEASE-APK
+          path: app/build/outputs/apk/release/app-release.apk

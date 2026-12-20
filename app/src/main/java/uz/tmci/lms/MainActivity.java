@@ -3,6 +3,9 @@ package uz.tmci.lms;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.KeyguardManager;
+import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -18,6 +21,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -39,11 +44,15 @@ import android.widget.TextView;
 
 import org.json.JSONObject;
 
+import java.util.Calendar;
+
 public class MainActivity extends Activity {
 
     private static final String URL_DASHBOARD = "https://lms.tmci.uz/dashboard";
     private static final int FILE_CHOOSER_REQUEST = 1001;
     private static final int CAMERA_PERMISSION_REQUEST = 1002;
+    private static final int LOCK_REQUEST = 1003;
+    private static final int NOTIF_PERMISSION_REQUEST = 1004;
     private static final long KEEP_ALIVE_MS = 30 * 60 * 1000L;
 
     private static final String PREFS_NAME = "tmci_lms_prefs";
@@ -52,12 +61,14 @@ public class MainActivity extends Activity {
     private static final String KEY_AUTO = "auto_login";
 
     private static final int COLOR_PRIMARY = Color.parseColor("#1E3A8A");
-    private static final int COLOR_ACCENT = Color.parseColor("#3B82F6");
+    private static final int COLOR_ACCENT = Color.parseColor("#2563EB");
 
     private WebView webView;
     private ProgressBar progressBar;
+    private ProgressBar pullIndicator;
     private LinearLayout errorLayout;
     private LinearLayout reloginOverlay;
+    private LinearLayout lockOverlay;
     private FrameLayout splashLayout;
 
     private SharedPreferences prefs;
@@ -65,7 +76,11 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingPermissionRequest;
     private String lastFailedUrl = URL_DASHBOARD;
     private boolean splashDismissed = false;
+    private boolean unlockedThisSession = false;
     private long lastAutoLoginAt = 0;
+
+    private float pullStartY = -1f;
+    private boolean isPulling = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable keepAliveTask = new Runnable() {
@@ -81,7 +96,7 @@ public class MainActivity extends Activity {
         }
     };
 
-    private class CredBridge {
+    private class AppBridge {
         @JavascriptInterface
         public void save(String user, String pass) {
             if (user == null || pass == null) return;
@@ -92,6 +107,53 @@ public class MainActivity extends Activity {
                     .putString(KEY_PASS, pass)
                     .putBoolean(KEY_AUTO, true)
                     .apply();
+        }
+
+        @JavascriptInterface
+        public void haptic() {
+            runOnUiThread(() -> {
+                if (webView != null) {
+                    webView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void scheduleClass(String timeStr, String title) {
+            if (timeStr == null || title == null) return;
+            String[] parts = timeStr.trim().split(":");
+            if (parts.length < 2) return;
+            try {
+                int hour = Integer.parseInt(parts[0]);
+                int minute = Integer.parseInt(parts[1]);
+                Calendar cal = Calendar.getInstance();
+                cal.set(Calendar.HOUR_OF_DAY, hour);
+                cal.set(Calendar.MINUTE, minute);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                // Darsdan 15 daqiqa oldin
+                long triggerAt = cal.getTimeInMillis() - (15 * 60 * 1000L);
+                if (triggerAt <= System.currentTimeMillis()) return;
+
+                int reqId = (hour * 60 + minute);
+                Intent intent = new Intent(MainActivity.this, ClassReminderReceiver.class);
+                intent.putExtra(ClassReminderReceiver.EXTRA_TITLE, title.trim());
+                intent.putExtra(ClassReminderReceiver.EXTRA_TIME, timeStr.trim());
+                intent.putExtra(ClassReminderReceiver.EXTRA_ID, reqId);
+
+                PendingIntent pi = PendingIntent.getBroadcast(
+                        MainActivity.this,
+                        reqId,
+                        intent,
+                        PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                );
+
+                AlarmManager am = (AlarmManager) getSystemService(ALARM_SERVICE);
+                if (am != null) {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                }
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -118,6 +180,12 @@ public class MainActivity extends Activity {
                 flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
             }
             getWindow().getDecorView().setSystemUiVisibility(flags);
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIF_PERMISSION_REQUEST);
+            }
         }
 
         FrameLayout outerRoot = new FrameLayout(this);
@@ -150,6 +218,20 @@ public class MainActivity extends Activity {
         pbParams.gravity = Gravity.TOP;
         contentFrame.addView(progressBar, pbParams);
 
+        // Pull-to-refresh floating spinner
+        pullIndicator = new ProgressBar(this);
+        pullIndicator.setVisibility(View.GONE);
+        FrameLayout.LayoutParams pullParams = new FrameLayout.LayoutParams(dp(38), dp(38));
+        pullParams.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        pullParams.topMargin = dp(12);
+        GradientDrawable pullBg = new GradientDrawable();
+        pullBg.setShape(GradientDrawable.OVAL);
+        pullBg.setColor(dark ? Color.parseColor("#1E293B") : Color.WHITE);
+        pullBg.setStroke(dp(1), dark ? Color.parseColor("#334155") : Color.parseColor("#E2E8F0"));
+        pullIndicator.setBackground(pullBg);
+        pullIndicator.setPadding(dp(7), dp(7), dp(7), dp(7));
+        contentFrame.addView(pullIndicator, pullParams);
+
         reloginOverlay = buildReloginOverlay(dark, bgColor);
         reloginOverlay.setVisibility(View.GONE);
         contentFrame.addView(reloginOverlay, new FrameLayout.LayoutParams(
@@ -160,6 +242,13 @@ public class MainActivity extends Activity {
         errorLayout = buildErrorScreen(dark, bgColor);
         errorLayout.setVisibility(View.GONE);
         contentFrame.addView(errorLayout, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+
+        lockOverlay = buildLockOverlay(dark, bgColor);
+        lockOverlay.setVisibility(View.GONE);
+        contentFrame.addView(lockOverlay, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
         ));
@@ -178,16 +267,120 @@ public class MainActivity extends Activity {
         setContentView(outerRoot);
 
         configureWebView();
+        setupPullToRefresh();
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
+            unlockedThisSession = true;
             dismissSplash();
         } else {
             webView.loadUrl(URL_DASHBOARD);
-            handler.postDelayed(this::dismissSplash, 2200);
+            handler.postDelayed(() -> {
+                dismissSplash();
+                promptBiometricLockIfNeeded();
+            }, 1800);
         }
 
         handler.postDelayed(keepAliveTask, KEEP_ALIVE_MS);
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupPullToRefresh() {
+        webView.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (webView.getScrollY() == 0) {
+                        pullStartY = event.getRawY();
+                    } else {
+                        pullStartY = -1f;
+                    }
+                    isPulling = false;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (pullStartY >= 0f && webView.getScrollY() == 0) {
+                        float dy = event.getRawY() - pullStartY;
+                        if (dy > dp(45)) {
+                            isPulling = true;
+                            pullIndicator.setVisibility(View.VISIBLE);
+                            float clamped = Math.min(dy - dp(45), dp(70));
+                            pullIndicator.setTranslationY(clamped);
+                        }
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (isPulling && (event.getRawY() - pullStartY) > dp(115)) {
+                        webView.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        pullIndicator.setTranslationY(dp(12));
+                        webView.reload();
+                        handler.postDelayed(() -> pullIndicator.setVisibility(View.GONE), 900);
+                    } else {
+                        pullIndicator.setVisibility(View.GONE);
+                        pullIndicator.setTranslationY(0f);
+                    }
+                    pullStartY = -1f;
+                    isPulling = false;
+                    break;
+            }
+            return false;
+        });
+    }
+
+    private LinearLayout buildLockOverlay(boolean dark, int bgColor) {
+        LinearLayout overlay = new LinearLayout(this);
+        overlay.setOrientation(LinearLayout.VERTICAL);
+        overlay.setGravity(Gravity.CENTER);
+        overlay.setBackgroundColor(bgColor);
+        overlay.setPadding(dp(28), dp(28), dp(28), dp(28));
+
+        TextView icon = new TextView(this);
+        icon.setText("🔒");
+        icon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
+        icon.setGravity(Gravity.CENTER);
+
+        TextView title = new TextView(this);
+        title.setText("TMCI LMS himoyalangan");
+        title.setTextColor(dark ? Color.WHITE : Color.parseColor("#0F172A"));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(12), 0, dp(20));
+
+        Button unlockBtn = new Button(this);
+        unlockBtn.setText("Ochish");
+        unlockBtn.setAllCaps(false);
+        unlockBtn.setTextColor(Color.WHITE);
+        unlockBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(COLOR_ACCENT);
+        bg.setCornerRadius(dp(14));
+        unlockBtn.setBackground(bg);
+        unlockBtn.setPadding(dp(36), dp(12), dp(36), dp(12));
+        unlockBtn.setOnClickListener(v -> promptBiometricLockIfNeeded());
+
+        overlay.addView(icon);
+        overlay.addView(title);
+        overlay.addView(unlockBtn);
+        return overlay;
+    }
+
+    @SuppressWarnings("deprecation")
+    private void promptBiometricLockIfNeeded() {
+        if (unlockedThisSession) return;
+        KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        if (km == null || !km.isDeviceSecure()) {
+            unlockedThisSession = true;
+            lockOverlay.setVisibility(View.GONE);
+            return;
+        }
+        Intent lockIntent = km.createConfirmDeviceCredentialIntent("TMCI LMS", "Ilovani ochish uchun tasdiqlang");
+        if (lockIntent != null) {
+            lockOverlay.setVisibility(View.VISIBLE);
+            startActivityForResult(lockIntent, LOCK_REQUEST);
+        } else {
+            unlockedThisSession = true;
+            lockOverlay.setVisibility(View.GONE);
+        }
     }
 
     private void injectAppTheme() {
@@ -195,7 +388,7 @@ public class MainActivity extends Activity {
                 + "@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');"
                 + "@keyframes tmciFadeIn{ from{ opacity:0; transform:translateY(5px); } to{ opacity:1; transform:translateY(0); } }"
                 + "*{ -webkit-tap-highlight-color:transparent !important; box-sizing:border-box; font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif !important; }"
-                + "html,body{ -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; padding-bottom:88px !important; }"
+                + "html,body{ -webkit-font-smoothing:antialiased; overscroll-behavior-y:none; padding-bottom:92px !important; }"
                 + "main{ animation:tmciFadeIn .2s ease-out !important; }"
                 + "::-webkit-scrollbar{ display:none !important; width:0 !important; height:0 !important; }"
                 + "h1,h2,h3{ letter-spacing:-0.025em !important; font-weight:700 !important; }"
@@ -204,11 +397,13 @@ public class MainActivity extends Activity {
                 + "button,.btn,[type='submit']{ border-radius:14px !important; font-weight:600 !important; }"
                 + "input,select,textarea{ border-radius:14px !important; }"
                 + ".tmci-snow-hidden{ display:none !important; opacity:0 !important; visibility:hidden !important; }"
+                + ".tmci-accent-bg{ background-color:#2563EB !important; color:#FFFFFF !important; }"
+                + ".tmci-accent-soft{ background-color:rgba(37,99,235,0.14) !important; color:#2563EB !important; }"
+                + ".tmci-accent-text{ color:#2563EB !important; }"
                 + ".tmci-floating-dock{"
                 + "  left:12px !important; right:12px !important; bottom:10px !important; width:auto !important;"
                 + "  border-radius:24px !important;"
                 + "  backdrop-filter:blur(22px) !important; -webkit-backdrop-filter:blur(22px) !important;"
-                + "  box-shadow:0 12px 32px rgba(0,0,0,0.22) !important;"
                 + "  padding:6px 6px !important;"
                 + "}"
                 + ".tmci-floating-dock a, .tmci-floating-dock button{"
@@ -236,6 +431,49 @@ public class MainActivity extends Activity {
                 + "  ['Fanlarim','Fanlar']"
                 + "];"
 
+                + "function isBurgundy(c){"
+                + "  var m=/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c||'');"
+                + "  if(!m) return false;"
+                + "  var r=+m[1], g=+m[2], b=+m[3], a=m[4]!==undefined?+m[4]:1;"
+                + "  return a>0.5 && r>=110 && r<=190 && g<=65 && b>=35 && b<=110 && r>g*2;"
+                + "}"
+
+                + "function isSoftBurgundy(c){"
+                + "  var m=/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/.exec(c||'');"
+                + "  if(!m) return false;"
+                + "  var r=+m[1], g=+m[2], b=+m[3];"
+                + "  return (r>=230 && g>=205 && g<=240 && b>=215 && b<=242 && r>g+8);"
+                + "}"
+
+                + "function recolorAccents(){"
+                + "  var els=document.querySelectorAll('a,button,span,svg,div');"
+                + "  var max=Math.min(els.length, 400);"
+                + "  for(var i=0;i<max;i++){"
+                + "    var el=els[i];"
+                + "    var cs=window.getComputedStyle(el);"
+                + "    if(isBurgundy(cs.backgroundColor)){ el.classList.add('tmci-accent-bg'); }"
+                + "    else if(isSoftBurgundy(cs.backgroundColor)){ el.classList.add('tmci-accent-soft'); }"
+                + "    if(isBurgundy(cs.color)){ el.classList.add('tmci-accent-text'); }"
+                + "  }"
+                + "}"
+
+                + "function scanScheduleAndNotify(){"
+                + "  if(window.__tmciScheduled || !window.TMCIApp || !location.pathname.includes('dashboard')) return;"
+                + "  window.__tmciScheduled=true;"
+                + "  var rows=document.querySelectorAll('a,li,div');"
+                + "  var found={};"
+                + "  for(var i=0;i<rows.length;i++){"
+                + "    var txt=(rows[i].innerText||'').replace(/\\s+/g,' ').trim();"
+                + "    if(txt.length>8 && txt.length<80){"
+                + "      var m=/^(\\d{1,2}:\\d{2})(?:-\\d{1,2}:\\d{2})?\\s+(.{3,40})/.exec(txt);"
+                + "      if(m && !found[m[1]]){"
+                + "        found[m[1]]=true;"
+                + "        window.TMCIApp.scheduleClass(m[1], m[2]);"
+                + "      }"
+                + "    }"
+                + "  }"
+                + "}"
+
                 + "function polishUI(){"
                 + "  document.querySelectorAll('canvas').forEach(function(c){"
                 + "    var cs=window.getComputedStyle(c);"
@@ -257,19 +495,27 @@ public class MainActivity extends Activity {
                 + "    var t=(n.textContent||'').trim();"
                 + "    if(!t) continue;"
                 + "    for(var j=0;j<labelMap.length;j++){"
-                + "      if(t===labelMap[j][0]){"
-                + "        n.textContent=labelMap[j][1];"
-                + "        break;"
-                + "      }"
+                + "      if(t===labelMap[j][0]){ n.textContent=labelMap[j][1]; break; }"
                 + "    }"
                 + "  }"
+                + "  recolorAccents();"
+                + "  scanScheduleAndNotify();"
+                + "}"
+
+                + "if(!window.__tmciHapticBound){"
+                + "  window.__tmciHapticBound=true;"
+                + "  document.addEventListener('click',function(e){"
+                + "    if(e.target && e.target.closest && e.target.closest('a,button')){"
+                + "      if(window.TMCIApp) window.TMCIApp.haptic();"
+                + "    }"
+                + "  },true);"
                 + "}"
 
                 + "polishUI();"
                 + "if(!window.__tmciObserver){"
                 + "  window.__tmciObserver=new MutationObserver(function(){"
                 + "    clearTimeout(window.__tmciPolishTimer);"
-                + "    window.__tmciPolishTimer=setTimeout(polishUI,120);"
+                + "    window.__tmciPolishTimer=setTimeout(polishUI,140);"
                 + "  });"
                 + "  if(document.body){"
                 + "    window.__tmciObserver.observe(document.body,{childList:true,subtree:true});"
@@ -308,7 +554,7 @@ public class MainActivity extends Activity {
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_launcher);
-        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(92), dp(92));
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(96), dp(96));
         iconParams.bottomMargin = dp(16);
         center.addView(icon, iconParams);
 
@@ -506,7 +752,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(true);
 
-        webView.addJavascriptInterface(new CredBridge(), "TMCIApp");
+        webView.addJavascriptInterface(new AppBridge(), "TMCIApp");
 
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
@@ -542,6 +788,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 progressBar.setVisibility(View.GONE);
+                pullIndicator.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
                 injectAppTheme();
                 dismissSplash();
@@ -553,6 +800,7 @@ public class MainActivity extends Activity {
                 if (request.isForMainFrame()) {
                     lastFailedUrl = request.getUrl().toString();
                     progressBar.setVisibility(View.GONE);
+                    pullIndicator.setVisibility(View.GONE);
                     reloginOverlay.setVisibility(View.GONE);
                     webView.setVisibility(View.GONE);
                     errorLayout.setVisibility(View.VISIBLE);
@@ -651,6 +899,15 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == LOCK_REQUEST) {
+            if (resultCode == RESULT_OK) {
+                unlockedThisSession = true;
+                lockOverlay.setVisibility(View.GONE);
+            } else {
+                lockOverlay.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
         if (requestCode == FILE_CHOOSER_REQUEST && filePathCallback != null) {
             Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
             filePathCallback.onReceiveValue(results);
