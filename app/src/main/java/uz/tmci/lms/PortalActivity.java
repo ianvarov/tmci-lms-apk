@@ -304,8 +304,7 @@ public class PortalActivity extends Activity {
     }
 
     private void injectCleanCss() {
-        String css = prefs.getString(KEY_OTA_CSS,
-                ".ny-snow,[data-ny-snow],[data-ny-fireworks]{display:none!important;}::-webkit-scrollbar{display:none!important;}");
+        String css = "html,body{background:#09090D!important;color:#F8FAFC!important;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif!important;} .ny-snow,[data-ny-snow],[data-ny-fireworks],.ny-bokeh{display:none!important;} .grecaptcha-badge{opacity:0.22!important;transform:scale(0.8);transform-origin:bottom right;} ::-webkit-scrollbar{display:none!important;} .auth-card,.login-card,form{color:#F8FAFC!important;} main,section,.card{background-color:#13131C!important;border-color:#252536!important;border-radius:20px!important;box-shadow:0 12px 32px rgba(0,0,0,0.45)!important;} input[type=\"text\"],input[type=\"email\"],input[type=\"password\"]{background:#1C1C28!important;color:#F8FAFC!important;border:1px solid #252536!important;border-radius:14px!important;padding:12px 14px!important;} input:focus{border-color:#F43F5E!important;outline:none!important;} button[type=\"submit\"],input[type=\"submit\"]{background:#F43F5E!important;color:#FFFFFF!important;border:none!important;border-radius:14px!important;font-weight:700!important;padding:13px 16px!important;} a{color:#FB7185!important;} label,p,span{color:#CBD5E1!important;} h1,h2,h3{color:#F8FAFC!important;}";
         String js = "(function(){"
                 + "var s=document.getElementById('tmci-clean');"
                 + "if(!s){s=document.createElement('style');s.id='tmci-clean';document.head.appendChild(s);}"
