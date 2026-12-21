@@ -9,59 +9,58 @@ import android.graphics.Typeface;
 import android.view.View;
 
 public class AttendanceRingView extends View {
-    private int percent = 0;
-    private boolean dark = false;
+    private float percent = 0f;
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint progPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint subPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint valuePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF oval = new RectF();
 
-    public AttendanceRingView(Context context) {
-        super(context);
+    public AttendanceRingView(Context ctx) {
+        super(ctx);
+        float stroke = UiKit.dp(ctx, 10);
         trackPaint.setStyle(Paint.Style.STROKE);
-        progPaint.setStyle(Paint.Style.STROKE);
-        progPaint.setStrokeCap(Paint.Cap.ROUND);
-        textPaint.setTextAlign(Paint.Align.CENTER);
-        textPaint.setTypeface(Typeface.DEFAULT_BOLD);
-        subPaint.setTextAlign(Paint.Align.CENTER);
+        trackPaint.setStrokeWidth(stroke);
+        trackPaint.setColor(UiKit.isDark(ctx) ? Color.parseColor("#2A2A38") : Color.parseColor("#ECEEF3"));
+
+        arcPaint.setStyle(Paint.Style.STROKE);
+        arcPaint.setStrokeWidth(stroke);
+        arcPaint.setStrokeCap(Paint.Cap.ROUND);
+        arcPaint.setColor(UiKit.brand(ctx));
+
+        valuePaint.setTextAlign(Paint.Align.CENTER);
+        valuePaint.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        valuePaint.setColor(UiKit.ink(ctx));
+        valuePaint.setTextSize(UiKit.dp(ctx, 20));
+
+        labelPaint.setTextAlign(Paint.Align.CENTER);
+        labelPaint.setColor(UiKit.muted(ctx));
+        labelPaint.setTextSize(UiKit.dp(ctx, 10));
     }
 
-    public void setData(int percent, boolean dark) {
-        this.percent = Math.max(0, Math.min(100, percent));
-        this.dark = dark;
+    public void setPercent(float value) {
+        percent = Math.max(0f, Math.min(100f, value));
+        if (percent >= 80f) arcPaint.setColor(UiKit.okFg(getContext()));
+        else if (percent >= 65f) arcPaint.setColor(UiKit.brand(getContext()));
+        else arcPaint.setColor(UiKit.errFg(getContext()));
         invalidate();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float w = getWidth();
-        float h = getHeight();
-        float size = Math.min(w, h);
-        float stroke = size * 0.085f;
-        float pad = stroke / 2f + 2f;
-        oval.set(pad, pad, size - pad, size - pad);
+        float pad = UiKit.dp(getContext(), 9);
+        float size = Math.min(getWidth(), getHeight()) - pad * 2f;
+        float left = (getWidth() - size) / 2f;
+        float top = (getHeight() - size) / 2f;
+        oval.set(left, top, left + size, top + size);
 
-        trackPaint.setStrokeWidth(stroke);
-        trackPaint.setColor(dark ? Color.parseColor("#262A3E") : Color.parseColor("#E2E8F0"));
-        canvas.drawArc(oval, 0, 360, false, trackPaint);
+        canvas.drawArc(oval, 0f, 360f, false, trackPaint);
+        canvas.drawArc(oval, -90f, 360f * (percent / 100f), false, arcPaint);
 
-        progPaint.setStrokeWidth(stroke);
-        int progColor = percent >= 80
-                ? Color.parseColor("#16A34A")
-                : (percent >= 60 ? Color.parseColor("#D97706") : Color.parseColor("#DC2626"));
-        progPaint.setColor(progColor);
-        canvas.drawArc(oval, -90, 360f * (percent / 100f), false, progPaint);
-
-        float cx = size / 2f;
-        float cy = size / 2f;
-        textPaint.setTextSize(size * 0.22f);
-        textPaint.setColor(dark ? Color.WHITE : Color.parseColor("#0F172A"));
-        canvas.drawText(percent + "%", cx, cy + size * 0.03f, textPaint);
-
-        subPaint.setTextSize(size * 0.11f);
-        subPaint.setColor(dark ? Color.parseColor("#94A3B8") : Color.parseColor("#64748B"));
-        canvas.drawText("umumiy", cx, cy + size * 0.16f, subPaint);
+        float cx = getWidth() / 2f;
+        float cy = getHeight() / 2f;
+        canvas.drawText(Math.round(percent) + "%", cx, cy + UiKit.dp(getContext(), 4), valuePaint);
+        canvas.drawText("umumiy", cx, cy + UiKit.dp(getContext(), 19), labelPaint);
     }
 }
