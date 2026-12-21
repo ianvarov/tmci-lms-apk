@@ -234,6 +234,18 @@ public class PortalActivity extends Activity {
                 progressBar.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
                 injectCleanCss();
+                if (getIntent().getBooleanExtra("auto_checkin", false)) {
+                    String hidePageJs = "(function(){"
+                            + "var st=document.getElementById('tmci-checkin-only');"
+                            + "if(!st){st=document.createElement('style');st.id='tmci-checkin-only';document.head.appendChild(st);}"
+                            + "st.textContent='html,body,main#sp-main{background:#09090D!important;color:#F8FAFC!important;overflow:hidden!important;}'+"
+                            + "'header,nav,aside,.sp-card,section{visibility:hidden!important;}'+"
+                            + "'[role=dialog],.modal,[id*=face i],[class*=face i],[id*=verify i],[class*=verify i],video{visibility:visible!important;}'+"
+                            + "'div[class*=bg-white],div[class*=rounded]{background-color:#13131C!important;color:#F8FAFC!important;border-color:#252536!important;}'+"
+                            + "'video{border:2px solid #F43F5E!important;border-radius:20px!important;object-fit:cover!important;background:#000!important;}';"
+                            + "})();";
+                    webView.evaluateJavascript(hidePageJs, null);
+                }
                 if (url != null && (url.toLowerCase().contains("login") || url.toLowerCase().contains("signin"))) {
                     webView.evaluateJavascript("(function(){document.body.style.background='#09090D';document.querySelectorAll('div,section,main,form').forEach(function(el){var bg=getComputedStyle(el).backgroundColor;if(bg==='rgb(255, 255, 255)'||bg==='rgb(248, 250, 252)'||bg==='rgb(241, 245, 249)'){el.style.background='#13131C';el.style.borderColor='#252536';}});document.querySelectorAll('button').forEach(function(b){if((b.innerText||'').indexOf('Stop Camera')>=0){b.style.background='#1C1C28';b.style.color='#F8FAFC';b.style.border='1px solid #2A2A3D';b.style.borderRadius='14px';}});})();", null);
                 } else {
