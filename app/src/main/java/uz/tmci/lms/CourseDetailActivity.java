@@ -113,7 +113,6 @@ public class CourseDetailActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG_DARK);
 
-        // Top Bar
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
@@ -149,7 +148,6 @@ public class CourseDetailActivity extends Activity {
 
         root.addView(topBar);
 
-        // Quick Action Pills
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(dp(16), dp(0), dp(16), dp(12));
@@ -163,7 +161,6 @@ public class CourseDetailActivity extends Activity {
 
         root.addView(actions);
 
-        // Tabs
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
         tabBar = new LinearLayout(this);
@@ -182,7 +179,7 @@ public class CourseDetailActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         contentContainer = new LinearLayout(this);
         contentContainer.setOrientation(LinearLayout.VERTICAL);
-        contentContainer.setPadding(dp(16), dp(4), dp(16), dp(36));
+        contentContainer.setPadding(dp(16), dp(4), dp(16), dp(40));
         scroll.addView(contentContainer);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
@@ -195,7 +192,6 @@ public class CourseDetailActivity extends Activity {
 
         executor.execute(() -> {
             try {
-                // 1) Fetch HTML for title, csrf-token, general materials
                 String html = httpGet(courseUrl, false);
                 Document doc = Jsoup.parse(html);
 
@@ -209,7 +205,6 @@ public class CourseDetailActivity extends Activity {
 
                 List<GeneralItem> generalItems = parseGeneralMaterials(doc);
 
-                // 2) Fetch live JSON calendar data
                 JSONObject json = null;
                 if (!subjectId.isEmpty()) {
                     String dataUrl = "https://lms.tmci.uz/student/my-course/calendar/data/" + subjectId + "-" + semesterId + "-" + lang;
@@ -245,7 +240,6 @@ public class CourseDetailActivity extends Activity {
                     err.addView(tv);
 
                     LinearLayout btn = makeActionPill("Web ko'rinishda ochish", R.drawable.ic_book, ACCENT, TEXT, v -> openWeb(courseUrl, true));
-                    btn.setPadding(dp(16), dp(12), dp(16), dp(12));
                     err.addView(btn, topMarginLp(dp(14)));
                     contentContainer.addView(err);
                 });
@@ -259,7 +253,7 @@ public class CourseDetailActivity extends Activity {
 
         if (cachedData == null) {
             TextView tv = new TextView(this);
-            tv.setText("Fan bo'yicha JSON ma'lumot topilmadi.");
+            tv.setText("Fan bo'yicha ma'lumot topilmadi.");
             tv.setTextColor(TEXT_DIM);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             contentContainer.addView(tv);
@@ -267,7 +261,6 @@ public class CourseDetailActivity extends Activity {
             return;
         }
 
-        // Hero Progress Card
         JSONObject stats = cachedData.optJSONObject("progress_stats");
         if (stats != null) {
             int overall = (int) Math.round(stats.optDouble("overall_progress", 0));
@@ -319,7 +312,6 @@ public class CourseDetailActivity extends Activity {
             contentContainer.addView(hero, hLp);
         }
 
-        // Tabs from types
         JSONObject types = cachedData.optJSONObject("types");
         if (types != null) {
             String[] order = new String[]{"lecture", "practice", "lab", "tutorial"};
@@ -332,22 +324,24 @@ public class CourseDetailActivity extends Activity {
                 activeTab = available.get(0);
             }
 
-            for (String key : available) {
-                boolean selected = key.equals(activeTab);
-                TextView tab = new TextView(this);
-                tab.setText(translateTab(key).toUpperCase());
-                tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-                tab.setTypeface(null, Typeface.BOLD);
-                tab.setTextColor(selected ? TEXT : TEXT_DIM);
-                tab.setPadding(dp(16), dp(9), dp(16), dp(9));
-                tab.setBackground(roundRect(selected ? ACCENT : BG_CARD, dp(99), selected ? 0 : BORDER, selected ? 0 : dp(1)));
-                LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                tLp.rightMargin = dp(8);
-                tab.setOnClickListener(v -> {
-                    activeTab = key;
-                    renderAll(generalItems);
-                });
-                tabBar.addView(tab, tLp);
+            if (available.size() > 1) {
+                for (String key : available) {
+                    boolean selected = key.equals(activeTab);
+                    TextView tab = new TextView(this);
+                    tab.setText(translateTab(key).toUpperCase());
+                    tab.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                    tab.setTypeface(null, Typeface.BOLD);
+                    tab.setTextColor(selected ? TEXT : TEXT_DIM);
+                    tab.setPadding(dp(16), dp(9), dp(16), dp(9));
+                    tab.setBackground(roundRect(selected ? ACCENT : BG_CARD, dp(99), selected ? 0 : BORDER, selected ? 0 : dp(1)));
+                    LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    tLp.rightMargin = dp(8);
+                    tab.setOnClickListener(v -> {
+                        activeTab = key;
+                        renderAll(generalItems);
+                    });
+                    tabBar.addView(tab, tLp);
+                }
             }
 
             JSONArray topics = types.optJSONArray(activeTab);
@@ -364,23 +358,27 @@ public class CourseDetailActivity extends Activity {
 
     private void addTopicCard(JSONObject item, String subjectType) {
         int num = item.optInt("number", 0);
-        String theme = item.optString("theme", "Mavzu");
+        String theme = item.optString("theme", "Mavzu").trim();
         String date = item.optString("date_format", "");
         boolean canView = item.optBoolean("can_view", true);
         int itemId = item.optInt("id", 0);
+
+        String displayTitle = theme;
+        if (num > 0 && !theme.matches("^\\d+[-.\\s].*")) {
+            displayTitle = num + ". " + theme;
+        }
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(roundRect(BG_CARD, dp(18), BORDER, dp(1)));
         card.setPadding(dp(14), dp(14), dp(14), dp(12));
 
-        // Header
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView title = new TextView(this);
-        title.setText((num > 0 ? num + ". " : "") + theme);
+        title.setText(displayTitle);
         title.setTextColor(canView ? TEXT : TEXT_DIM);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         title.setTypeface(null, Typeface.BOLD);
@@ -398,7 +396,7 @@ public class CourseDetailActivity extends Activity {
 
         if (!canView) {
             TextView locked = new TextView(this);
-            locked.setText("Hozircha yopiq (vaqti kelganda ochiladi)");
+            locked.setText("Hozircha yopiq");
             locked.setTextColor(TEXT_DIM);
             locked.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             locked.setPadding(0, dp(8), 0, dp(2));
@@ -410,9 +408,9 @@ public class CourseDetailActivity extends Activity {
         }
 
         boolean hasRows = false;
-        hasRows |= addResourceArray(card, item.optJSONArray("distanceVideos"), "Video (Masofaviy)", "video", BLUE, subjectType, true, itemId);
+        hasRows |= addResourceArray(card, item.optJSONArray("distanceVideos"), "Video dars", "video", BLUE, subjectType, true, itemId);
         hasRows |= addResourceArray(card, item.optJSONArray("videos"), "Video dars", "video", BLUE, subjectType, false, itemId);
-        hasRows |= addResourceArray(card, item.optJSONArray("distanceFiles"), "Fayl (Masofaviy)", "file", ACCENT, subjectType, true, itemId);
+        hasRows |= addResourceArray(card, item.optJSONArray("distanceFiles"), "O'quv materiali", "file", ACCENT, subjectType, true, itemId);
         hasRows |= addResourceArray(card, item.optJSONArray("subjectFiles"), "O'quv materiali", "file", ACCENT, subjectType, false, itemId);
         hasRows |= addResourceArray(card, item.optJSONArray("distanceLinks"), "Havola", "link", EMERALD, subjectType, true, itemId);
         hasRows |= addResourceArray(card, item.optJSONArray("subjectLinks"), "Havola", "link", EMERALD, subjectType, false, itemId);
@@ -440,23 +438,28 @@ public class CourseDetailActivity extends Activity {
             if (obj == null) continue;
             int id = obj.optInt("id", 0);
             String title = obj.optString("title", obj.optString("name", obj.optString("file_name", fallback)));
-            String ext = obj.optString("ext", obj.optString("type", ""));
+            String ext = obj.optString("ext", obj.optString("file_extension", "")).trim();
             String directUrl = obj.optString("url", obj.optString("link", ""));
             boolean done = obj.optBoolean("completed", obj.optBoolean("is_completed", false)) || obj.optInt("is_watched", 0) == 1;
-            String subtitle = !ext.isEmpty() ? ("Fayl turi: " + ext) : fallback;
+
+            String subtitle;
+            if ("video".equals(kind)) subtitle = !ext.isEmpty() ? "Video • " + ext.toUpperCase() : "Ilovada ko'rish";
+            else if ("file".equals(kind)) subtitle = !ext.isEmpty() ? "Hujjat • " + ext.toUpperCase() : "Faylni ochish";
+            else if ("test".equals(kind)) subtitle = done ? "Bajarilgan" : "Testni boshlash";
+            else subtitle = fallback;
 
             int iconRes = R.drawable.ic_file;
-            if ("video".equals(kind)) iconRes = R.drawable.ic_clock;
+            if ("video".equals(kind)) iconRes = R.drawable.ic_play;
             else if ("test".equals(kind)) iconRes = R.drawable.ic_award;
             else if ("scorm".equals(kind) || "link".equals(kind)) iconRes = R.drawable.ic_book;
 
             card.addView(makeDivider(), topMarginLp(dp(8)));
             card.addView(makeResourceRow(title, subtitle, iconRes, accent, done, v -> {
                 if ("video".equals(kind)) {
-                    if (isDistance) requestStreamOrDownload(true, id, subjectType);
-                    else openWeb("https://lms.tmci.uz/student/my-course/calendar/resource/view-video/" + subjectType + "-" + id, true);
+                    if (isDistance) requestStreamOrDownload(true, id, subjectType, title);
+                    else openInAppVideo("https://lms.tmci.uz/student/my-course/calendar/resource/view-video/" + subjectType + "-" + id, title);
                 } else if ("file".equals(kind)) {
-                    if (isDistance) requestStreamOrDownload(false, id, subjectType);
+                    if (isDistance) requestStreamOrDownload(false, id, subjectType, title);
                     else openExternal("https://lms.tmci.uz/student/my-course/calendar/resource/file-download/" + subjectType + "-" + id);
                 } else if ("scorm".equals(kind)) {
                     openWeb("https://lms.tmci.uz/distance/scorm/play/" + id + "?semester_id=" + semesterId + "&subject_type=" + subjectType, true);
@@ -470,7 +473,7 @@ public class CourseDetailActivity extends Activity {
         return true;
     }
 
-    private void requestStreamOrDownload(boolean isStream, int resourceId, String subjectType) {
+    private void requestStreamOrDownload(boolean isStream, int resourceId, String subjectType, String title) {
         Toast.makeText(this, isStream ? "Video ochilmoqda..." : "Fayl tayyorlanmoqda...", Toast.LENGTH_SHORT).show();
         executor.execute(() -> {
             try {
@@ -488,7 +491,8 @@ public class CourseDetailActivity extends Activity {
                 String targetUrl = json.optString("url", json.optString("hls_url", ""));
                 main.post(() -> {
                     if (!targetUrl.isEmpty()) {
-                        openExternal(targetUrl);
+                        if (isStream) openInAppVideo(targetUrl, title);
+                        else openExternal(targetUrl);
                     } else {
                         Toast.makeText(this, "Havola topilmadi, web ko'rinishda ochilmoqda", Toast.LENGTH_SHORT).show();
                         openWeb(courseUrl, true);
@@ -498,6 +502,13 @@ public class CourseDetailActivity extends Activity {
                 main.post(() -> Toast.makeText(this, "Xatolik: " + e.getMessage(), Toast.LENGTH_SHORT).show());
             }
         });
+    }
+
+    private void openInAppVideo(String url, String title) {
+        Intent i = new Intent(this, VideoPlayerActivity.class);
+        i.putExtra("url", url);
+        i.putExtra("title", title);
+        startActivity(i);
     }
 
     private void renderGeneralCard(List<GeneralItem> items) {
@@ -518,11 +529,8 @@ public class CourseDetailActivity extends Activity {
         for (GeneralItem g : items) {
             card.addView(makeDivider(), topMarginLp(dp(8)));
             card.addView(makeResourceRow(g.title, "Umumiy fayl", R.drawable.ic_file, ACCENT, false, v -> {
-                if (!g.href.isEmpty() && g.href.startsWith("http")) {
-                    openExternal(g.href);
-                } else {
-                    openWeb(courseUrl, true);
-                }
+                if (!g.href.isEmpty() && g.href.startsWith("http")) openExternal(g.href);
+                else openWeb(courseUrl, true);
             }));
         }
 
@@ -606,8 +614,7 @@ public class CourseDetailActivity extends Activity {
 
     private void openExternal(String url) {
         try {
-            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            startActivity(i);
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (Exception e) {
             openWeb(url, true);
         }
