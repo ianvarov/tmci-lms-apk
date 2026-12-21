@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONArray;
@@ -153,9 +154,10 @@ public final class ScheduleRenderer {
 
                 if (cancelled) inner.addView(UiKit.badge(ctx, "Bekor", UiKit.errFg(ctx), UiKit.errBg(ctx)));
                 else if (ok) {
-                    TextView ck = UiKit.text(ctx, "✓", 13, UiKit.okFg(ctx), true);
-                    ck.setGravity(Gravity.CENTER);
+                    FrameLayout ck = new FrameLayout(ctx);
                     ck.setBackground(UiKit.round(ctx, UiKit.okBg(ctx), 0, 0, 99));
+                    ck.addView(UiKit.icon(ctx, R.drawable.ic_check, 14, UiKit.okFg(ctx)),
+                            new FrameLayout.LayoutParams(UiKit.dp(ctx, 14), UiKit.dp(ctx, 14), Gravity.CENTER));
                     inner.addView(ck, new LinearLayout.LayoutParams(UiKit.dp(ctx, 26), UiKit.dp(ctx, 26)));
                 }
                 card.addView(inner);

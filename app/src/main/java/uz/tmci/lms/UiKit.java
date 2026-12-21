@@ -9,6 +9,8 @@ import android.graphics.drawable.RippleDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -20,7 +22,6 @@ public final class UiKit {
                 TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics()));
     }
 
-    // Signature Obsidian & Crimson palette
     public static int bg(Context c)        { return Color.parseColor("#09090D"); }
     public static int surface(Context c)   { return Color.parseColor("#13131C"); }
     public static int surface2(Context c)  { return Color.parseColor("#1B1B28"); }
@@ -39,6 +40,15 @@ public final class UiKit {
     public static int errBg(Context c)     { return Color.parseColor("#2D1119"); }
     public static int infoFg(Context c)    { return Color.parseColor("#60A5FA"); }
     public static int infoBg(Context c)    { return Color.parseColor("#10213B"); }
+
+    public static ImageView icon(Context ctx, int resId, int sizeDp, int tintColor) {
+        ImageView iv = new ImageView(ctx);
+        iv.setImageResource(resId);
+        iv.setColorFilter(tintColor);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setLayoutParams(new LinearLayout.LayoutParams(dp(ctx, sizeDp), dp(ctx, sizeDp)));
+        return iv;
+    }
 
     public static GradientDrawable round(Context ctx, int fill, int stroke, int strokeDp, int radiusDp) {
         GradientDrawable d = new GradientDrawable();
@@ -150,13 +160,12 @@ public final class UiKit {
         row.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         if (onRefresh != null) {
-            TextView btn = new TextView(ctx);
-            btn.setText("↻");
-            btn.setTextSize(18);
-            btn.setTextColor(ink(ctx));
-            btn.setGravity(Gravity.CENTER);
+            FrameLayout btn = new FrameLayout(ctx);
             btn.setBackground(ripple(ctx, round(ctx, surface(ctx), line(ctx), 1, 99)));
             btn.setOnClickListener(v -> onRefresh.run());
+            ImageView iv = icon(ctx, R.drawable.ic_refresh, 19, ink(ctx));
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(dp(ctx, 19), dp(ctx, 19), Gravity.CENTER);
+            btn.addView(iv, ilp);
             row.addView(btn, new LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 42)));
         }
         return row;

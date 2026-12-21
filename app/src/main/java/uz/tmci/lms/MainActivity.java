@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.Window;
 import android.webkit.CookieManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -48,7 +49,7 @@ public class MainActivity extends Activity {
     private LinearLayout content;
     private FrameLayout menuOverlay;
     private final LinearLayout[] tabViews = new LinearLayout[5];
-    private final TextView[] tabIcons = new TextView[5];
+    private final ImageView[] tabIcons = new ImageView[5];
     private final View[] tabDots = new View[5];
     private int activeTab = 0;
 
@@ -127,7 +128,7 @@ public class MainActivity extends Activity {
         dock.setElevation(UiKit.dp(this, 14));
         dock.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 6), UiKit.dp(this, 10), UiKit.dp(this, 6));
 
-        String[] icons = {"⌂", "◷", "▤", "★", "☰"};
+        int[] icons = {R.drawable.ic_home, R.drawable.ic_calendar, R.drawable.ic_book, R.drawable.ic_award, R.drawable.ic_grid};
         for (int i = 0; i < 5; i++) {
             final int idx = i;
             LinearLayout tab = new LinearLayout(this);
@@ -139,11 +140,7 @@ public class MainActivity extends Activity {
                 else selectTab(idx, true);
             });
 
-            TextView ic = new TextView(this);
-            ic.setText(icons[i]);
-            ic.setTextSize(19);
-            ic.setGravity(Gravity.CENTER);
-            ic.setTypeface(Typeface.DEFAULT_BOLD);
+            ImageView ic = UiKit.icon(this, icons[i], 22, UiKit.muted(this));
             tab.addView(ic);
 
             View dot = new View(this);
@@ -163,7 +160,7 @@ public class MainActivity extends Activity {
     private void updateDock(int idx) {
         for (int i = 0; i < 5; i++) {
             boolean active = (i == idx);
-            tabIcons[i].setTextColor(active ? UiKit.brand(this) : UiKit.muted(this));
+            tabIcons[i].setColorFilter(active ? UiKit.brand(this) : UiKit.muted(this));
             tabDots[i].setVisibility(active ? View.VISIBLE : View.INVISIBLE);
         }
     }
@@ -191,16 +188,16 @@ public class MainActivity extends Activity {
         sheet.addView(head);
 
         String[][] tiles = {
-            {"◉", "Profil / ID", "INFO"},
-            {"◷", "Onlayn jadval", "https://lms.tmci.uz/student/schedule/online-timetable"},
-            {"▤", "Shaxsiy reja", "https://lms.tmci.uz/student/study-plan"},
-            {"◫", "Kalendar", "https://lms.tmci.uz/student/academic-calendar"},
-            {"!", "E'lonlar", "https://lms.tmci.uz/dashboard/announcement"},
-            {"◆", "Xizmatlar", "https://lms.tmci.uz/student/certificate"},
-            {"▥", "Kutubxona", "https://lms.tmci.uz/student/books"},
-            {"✓", "So'rovnoma", "https://lms.tmci.uz/student/evaluation"},
-            {"⚙", "Parol", "https://lms.tmci.uz/profile/password"},
-            {"↪", "Qayta kirish", "LOGIN"}
+            {"user", "Profil / ID", "INFO"},
+            {"clock", "Onlayn jadval", "https://lms.tmci.uz/student/schedule/online-timetable"},
+            {"file", "Shaxsiy reja", "https://lms.tmci.uz/student/study-plan"},
+            {"calendar", "Kalendar", "https://lms.tmci.uz/student/academic-calendar"},
+            {"bell", "E'lonlar", "https://lms.tmci.uz/dashboard/announcement"},
+            {"award", "Xizmatlar", "https://lms.tmci.uz/student/certificate"},
+            {"book", "Kutubxona", "https://lms.tmci.uz/student/books"},
+            {"check", "So'rovnoma", "https://lms.tmci.uz/student/evaluation"},
+            {"settings", "Parol", "https://lms.tmci.uz/profile/password"},
+            {"logout", "Qayta kirish", "LOGIN"}
         };
 
         for (int i = 0; i < tiles.length; i += 2) {
@@ -233,10 +230,12 @@ public class MainActivity extends Activity {
             else if ("LOGIN".equals(it[2])) openPortal("https://lms.tmci.uz/auth/login", true);
             else openPortal(it[2], false);
         });
-        TextView ic = UiKit.text(this, it[0], 15, UiKit.brand(this), true);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(UiKit.round(this, UiKit.brandSoft(this), 0, 0, 10));
-        t.addView(ic, new LinearLayout.LayoutParams(UiKit.dp(this, 32), UiKit.dp(this, 32)));
+        int iconRes = getResources().getIdentifier("ic_" + it[0], "drawable", getPackageName());
+        FrameLayout box = new FrameLayout(this);
+        box.setBackground(UiKit.round(this, UiKit.brandSoft(this), 0, 0, 10));
+        box.addView(UiKit.icon(this, iconRes != 0 ? iconRes : R.drawable.ic_grid, 17, UiKit.brand(this)),
+                new FrameLayout.LayoutParams(UiKit.dp(this, 17), UiKit.dp(this, 17), Gravity.CENTER));
+        t.addView(box, new LinearLayout.LayoutParams(UiKit.dp(this, 34), UiKit.dp(this, 34)));
         TextView lb = UiKit.text(this, it[1], 13, UiKit.ink(this), true);
         lb.setPadding(UiKit.dp(this, 10), 0, 0, 0);
         lb.setMaxLines(1);
@@ -349,10 +348,10 @@ public class MainActivity extends Activity {
         // Quick Actions (Revolut-style circular buttons)
         LinearLayout qa = new LinearLayout(this);
         qa.setOrientation(LinearLayout.HORIZONTAL);
-        qa.addView(quickBtn("◷", "Jadval", () -> selectTab(1, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qa.addView(quickBtn("▤", "Fanlar", () -> selectTab(2, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qa.addView(quickBtn("★", "Baholar", () -> selectTab(3, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qa.addView(quickBtn("◉", "Profil", () -> selectTab(5, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_calendar, "Jadval", () -> selectTab(1, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_book, "Fanlar", () -> selectTab(2, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_award, "Baholar", () -> selectTab(3, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_user, "Profil", () -> selectTab(5, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         content.addView(qa, UiKit.vParams(UiKit.dp(this, 16)));
 
         // Spotlight Next Class Card
@@ -434,23 +433,24 @@ public class MainActivity extends Activity {
             l.addView(UiKit.text(this, "KONTRAKT HOLATI", 10, UiKit.muted(this), true));
             l.addView(UiKit.text(this, contractMain, 19, UiKit.ink(this), true));
             r.addView(l, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            r.addView(UiKit.text(this, "›", 22, UiKit.muted(this), true));
+            r.addView(UiKit.icon(this, R.drawable.ic_chevron, 18, UiKit.muted(this)));
             k.addView(r);
             content.addView(k, UiKit.vParams(UiKit.dp(this, 12)));
         }
     }
 
-    private LinearLayout quickBtn(String icon, String label, Runnable onClick) {
+    private LinearLayout quickBtn(int iconRes, String label, Runnable onClick) {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
         b.setOnClickListener(v -> onClick.run());
-        TextView ic = UiKit.text(this, icon, 17, UiKit.brand(this), true);
-        ic.setGravity(Gravity.CENTER);
-        ic.setBackground(UiKit.ripple(this, UiKit.round(this, UiKit.surface(this), UiKit.line(this), 1, 99)));
-        b.addView(ic, new LinearLayout.LayoutParams(UiKit.dp(this, 50), UiKit.dp(this, 50)));
+        FrameLayout circle = new FrameLayout(this);
+        circle.setBackground(UiKit.ripple(this, UiKit.round(this, UiKit.surface(this), UiKit.line(this), 1, 99)));
+        ImageView iv = UiKit.icon(this, iconRes, 21, UiKit.brand(this));
+        circle.addView(iv, new FrameLayout.LayoutParams(UiKit.dp(this, 21), UiKit.dp(this, 21), Gravity.CENTER));
+        b.addView(circle, new LinearLayout.LayoutParams(UiKit.dp(this, 52), UiKit.dp(this, 52)));
         TextView lb = UiKit.text(this, label, 11.5f, UiKit.muted(this), true);
-        lb.setPadding(0, UiKit.dp(this, 5), 0, 0);
+        lb.setPadding(0, UiKit.dp(this, 6), 0, 0);
         b.addView(lb);
         return b;
     }
