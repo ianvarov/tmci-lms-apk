@@ -1,24 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
-@keyframes tmciFadeIn {
-  from { opacity: 0; transform: translateY(5px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
 * {
   -webkit-tap-highlight-color: transparent !important;
   box-sizing: border-box;
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
 }
 
-html, body {
-  -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: none;
-  padding-bottom: 92px !important;
-}
-
-main {
-  animation: tmciFadeIn .2s ease-out !important;
+.ny-snow, [data-ny-snow], [data-ny-fireworks] {
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 ::-webkit-scrollbar {
@@ -27,78 +18,10 @@ main {
   height: 0 !important;
 }
 
-h1, h2, h3 {
-  letter-spacing: -0.025em !important;
-  font-weight: 700 !important;
-}
-
-button, a, input, select, textarea {
-  transition: transform .12s cubic-bezier(.2,.8,.2,1), opacity .12s ease !important;
-}
-
-button:active, a:active {
-  transform: scale(0.95) !important;
-  opacity: 0.88 !important;
-}
-
-button, .btn, [type='submit'] {
-  border-radius: 14px !important;
-  font-weight: 600 !important;
-}
-
-input, select, textarea {
-  border-radius: 14px !important;
-}
-
-.tmci-snow-hidden {
-  display: none !important;
-  opacity: 0 !important;
-  visibility: hidden !important;
-}
-
-.tmci-floating-dock {
+nav[aria-label="Menyu"] {
   left: 12px !important;
   right: 12px !important;
   bottom: 10px !important;
-  width: auto !important;
   border-radius: 24px !important;
-  backdrop-filter: blur(22px) !important;
-  -webkit-backdrop-filter: blur(22px) !important;
-  padding: 6px 6px !important;
-}
-
-.tmci-floating-dock a,
-.tmci-floating-dock button {
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  white-space: nowrap !important;
-  letter-spacing: -0.01em !important;
-  border-radius: 16px !important;
-}
-
-html:not(.dark) body {
-  background: #F1F5F9 !important;
-  color: #0F172A !important;
-}
-
-html:not(.dark) .tmci-floating-dock {
-  background: rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.9) !important;
-}
-
-html.dark body {
-  background: #0B0D17 !important;
-  color: #F1F5F9 !important;
-}
-
-html.dark .tmci-floating-dock {
-  background: rgba(20, 24, 42, 0.88) !important;
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08) !important;
-}
-
-main .rounded-lg,
-main .rounded-xl,
-main .rounded-2xl,
-.card {
-  border-radius: 20px !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22) !important;
 }
