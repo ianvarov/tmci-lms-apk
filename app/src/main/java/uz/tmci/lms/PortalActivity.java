@@ -238,11 +238,14 @@ public class PortalActivity extends Activity {
                     String hidePageJs = "(function(){"
                             + "var st=document.getElementById('tmci-checkin-only');"
                             + "if(!st){st=document.createElement('style');st.id='tmci-checkin-only';document.head.appendChild(st);}"
-                            + "st.textContent='html,body,main#sp-main{background:#09090D!important;color:#F8FAFC!important;overflow:hidden!important;}'+"
-                            + "'header,nav,aside,.sp-card,section{visibility:hidden!important;}'+"
-                            + "'[role=dialog],.modal,[id*=face i],[class*=face i],[id*=verify i],[class*=verify i],video{visibility:visible!important;}'+"
-                            + "'div[class*=bg-white],div[class*=rounded]{background-color:#13131C!important;color:#F8FAFC!important;border-color:#252536!important;}'+"
-                            + "'video{border:2px solid #F43F5E!important;border-radius:20px!important;object-fit:cover!important;background:#000!important;}';"
+                            + "st.textContent='#mainContent,aside#sp-sidebar,header:not(#faceVerificationSection header),nav[aria-label=\"Menyu\"],#sp-backdrop{display:none!important;}'+"
+                            + "'html,body,main#sp-main{background:#09090D!important;color:#F8FAFC!important;min-height:100vh!important;padding:12px!important;}'+"
+                            + "'#faceVerificationSection,#result .sp-card{background:#13131C!important;border:1px solid #252536!important;border-radius:20px!important;color:#F8FAFC!important;}'+"
+                            + "'#videoStream{border:2.5px solid #F43F5E!important;border-radius:18px!important;object-fit:cover!important;background:#000!important;}'+"
+                            + "'#stopCamera,#closeFaceVerification,#recapture{background:#1C1C28!important;color:#F8FAFC!important;border:1px solid #2A2A3D!important;border-radius:12px!important;}';"
+                            + "if(!window.__tmciCheckInObs){window.__tmciCheckInObs=true;"
+                            + "var res=document.getElementById('result');"
+                            + "if(res){new MutationObserver(function(){if((res.innerText||'').indexOf('Check-in Successful')>=0){setTimeout(function(){if(window.TMCIApp&&window.TMCIApp.haptic)window.TMCIApp.haptic();window.location.href='tmci://checkin-done';},900);}}).observe(res,{childList:true,subtree:true});}}"
                             + "})();";
                     webView.evaluateJavascript(hidePageJs, null);
                 }

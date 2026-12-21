@@ -59,6 +59,7 @@ public class VideoPlayerActivity extends Activity {
     private int resourceId = 0;
     private String semesterId = "24";
     private String subjectType = "lecture";
+    private String subjectId = "";
     private boolean switchedToWeb = false;
     private boolean sentCompleted = false;
     private int lastDurationSec = 0;
@@ -95,6 +96,7 @@ public class VideoPlayerActivity extends Activity {
         resourceId = getIntent().getIntExtra("resource_id", 0);
         semesterId = safeStr(getIntent().getStringExtra("semester_id"));
         if (semesterId.isEmpty()) semesterId = "24";
+        subjectId = safeStr(getIntent().getStringExtra("subject_id"));
         subjectType = safeStr(getIntent().getStringExtra("subject_type"));
         if (subjectType.isEmpty()) subjectType = "lecture";
 
@@ -259,6 +261,7 @@ public class VideoPlayerActivity extends Activity {
                         + "&resource_id=" + resourceId
                         + "&semester_id=" + enc(semesterId)
                         + "&subject_type=" + enc(subjectType)
+                        + "&subject_id=" + enc(subjectId)
                         + "&current_time=" + currentSec
                         + "&watched_time=" + currentSec
                         + "&duration=" + durationSec

@@ -513,6 +513,7 @@ public class CourseDetailActivity extends Activity {
         i.putExtra("title", title);
         i.putExtra("resource_id", resourceId);
         i.putExtra("semester_id", semesterId);
+        i.putExtra("subject_id", subjectId);
         i.putExtra("subject_type", subjectType);
         i.putExtra("csrf_token", csrfToken);
         startActivity(i);
