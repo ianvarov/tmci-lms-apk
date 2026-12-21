@@ -258,7 +258,7 @@ public class MainActivity extends Activity {
 
     private void showMenu() {
         menuOverlay.setAlpha(0f);
-        menuOverlay.setElevation(dp(48));
+        menuOverlay.setElevation(UiKit.dp(this, 48));
         menuOverlay.bringToFront();
         menuOverlay.setVisibility(View.VISIBLE);
         menuOverlay.animate().alpha(1f).setDuration(180).start();
