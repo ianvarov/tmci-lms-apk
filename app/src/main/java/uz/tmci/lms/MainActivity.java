@@ -38,6 +38,13 @@ public class MainActivity extends Activity {
     private static final String URL_COURSES = "https://lms.tmci.uz/student/my-courses";
     private static final String URL_GRADES = "https://lms.tmci.uz/student/grades";
     private static final String URL_INFO = "https://lms.tmci.uz/student/info";
+    private static final String URL_PLAN = "https://lms.tmci.uz/student/study-plan";
+    private static final String URL_BOOKS = "https://lms.tmci.uz/student/books";
+    private static final String URL_ANN = "https://lms.tmci.uz/dashboard/announcement";
+    private static final String URL_ONLINE = "https://lms.tmci.uz/student/schedule/online-timetable";
+    private static final String URL_ACAL = "https://lms.tmci.uz/student/academic-calendar";
+    private static final String URL_EVAL = "https://lms.tmci.uz/student/evaluation";
+    private static final String URL_FAQ = "https://lms.tmci.uz/dashboard/faq";
     private static final String PORTAL_URL_KEY = "extra_url";
     private static final String PORTAL_RET_KEY = "extra_return_dashboard";
 
@@ -188,14 +195,14 @@ public class MainActivity extends Activity {
         sheet.addView(head);
 
         String[][] tiles = {
-            {"user", "Profil / ID", "INFO"},
-            {"clock", "Onlayn jadval", "https://lms.tmci.uz/student/schedule/online-timetable"},
-            {"file", "Shaxsiy reja", "https://lms.tmci.uz/student/study-plan"},
-            {"calendar", "Kalendar", "https://lms.tmci.uz/student/academic-calendar"},
-            {"bell", "E'lonlar", "https://lms.tmci.uz/dashboard/announcement"},
+            {"user", "Profil / ID", "TAB:5"},
+            {"clock", "Onlayn jadval", "TAB:9"},
+            {"file", "Shaxsiy reja", "TAB:6"},
+            {"calendar", "Kalendar", "TAB:10"},
+            {"bell", "E'lonlar", "TAB:8"},
             {"award", "Xizmatlar", "https://lms.tmci.uz/student/certificate"},
-            {"book", "Kutubxona", "https://lms.tmci.uz/student/books"},
-            {"check", "So'rovnoma", "https://lms.tmci.uz/student/evaluation"},
+            {"book", "Kutubxona", "TAB:7"},
+            {"check", "So'rovnoma", "TAB:11"},
             {"settings", "Parol", "https://lms.tmci.uz/profile/password"},
             {"logout", "Qayta kirish", "LOGIN"}
         };
@@ -226,7 +233,7 @@ public class MainActivity extends Activity {
         t.setBackground(UiKit.ripple(this, UiKit.round(this, UiKit.surface2(this), UiKit.line(this), 1, 16)));
         t.setOnClickListener(v -> {
             hideMenu();
-            if ("INFO".equals(it[2])) selectTab(5, true);
+            if (it[2].startsWith("TAB:")) selectTab(Integer.parseInt(it[2].substring(4)), true);
             else if ("LOGIN".equals(it[2])) openPortal("https://lms.tmci.uz/auth/login", true);
             else openPortal(it[2], false);
         });
@@ -279,6 +286,13 @@ public class MainActivity extends Activity {
         else if (idx == 2) CoursesRenderer.render(this, content, html, () -> fetchTab(2), u -> openPortal(u, false));
         else if (idx == 3) GradesRenderer.render(this, content, html, () -> fetchTab(3), u -> openPortal(u, false));
         else if (idx == 5) InfoRenderer.render(this, content, html, () -> fetchTab(5), u -> openPortal(u, false));
+        else if (idx == 6) StudyPlanRenderer.render(this, content, html, () -> fetchTab(6), u -> openPortal(u, false));
+        else if (idx == 7) BooksRenderer.render(this, content, html, () -> fetchTab(7), u -> openPortal(u, false));
+        else if (idx == 8) SecondaryRenderer.render(this, content, "E'lonlar", "Institut yangiliklari", URL_ANN, html, () -> fetchTab(8), u -> openPortal(u, false));
+        else if (idx == 9) SecondaryRenderer.render(this, content, "Onlayn jadval", "Masofaviy darslar", URL_ONLINE, html, () -> fetchTab(9), u -> openPortal(u, false));
+        else if (idx == 10) SecondaryRenderer.render(this, content, "Kalendar", "Akademik kalendar", URL_ACAL, html, () -> fetchTab(10), u -> openPortal(u, false));
+        else if (idx == 11) SecondaryRenderer.render(this, content, "So'rovnomalar", "Talaba baholashlari", URL_EVAL, html, () -> fetchTab(11), u -> openPortal(u, false));
+        else if (idx == 12) SecondaryRenderer.render(this, content, "FAQ", "Savol-javoblar", URL_FAQ, html, () -> fetchTab(12), u -> openPortal(u, false));
     }
 
     private void renderDashboard(String html) {
@@ -515,6 +529,13 @@ public class MainActivity extends Activity {
         if (idx == 2) return URL_COURSES;
         if (idx == 3) return URL_GRADES;
         if (idx == 5) return URL_INFO;
+        if (idx == 6) return URL_PLAN;
+        if (idx == 7) return URL_BOOKS;
+        if (idx == 8) return URL_ANN;
+        if (idx == 9) return URL_ONLINE;
+        if (idx == 10) return URL_ACAL;
+        if (idx == 11) return URL_EVAL;
+        if (idx == 12) return URL_FAQ;
         return URL_DASH;
     }
 
@@ -523,6 +544,13 @@ public class MainActivity extends Activity {
         if (idx == 2) return "Fanlar";
         if (idx == 3) return "Baholar";
         if (idx == 5) return "Profil";
+        if (idx == 6) return "Shaxsiy reja";
+        if (idx == 7) return "Kutubxona";
+        if (idx == 8) return "E'lonlar";
+        if (idx == 9) return "Onlayn jadval";
+        if (idx == 10) return "Kalendar";
+        if (idx == 11) return "So'rovnomalar";
+        if (idx == 12) return "FAQ";
         return "Asosiy";
     }
 }
