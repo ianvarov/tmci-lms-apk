@@ -8,6 +8,8 @@ import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -27,8 +29,15 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class VideoPlayerActivity extends Activity {
 
@@ -38,12 +47,39 @@ public class VideoPlayerActivity extends Activity {
     private static final int TEXT = Color.parseColor("#F8FAFC");
     private static final int TEXT_DIM = Color.parseColor("#94A3B8");
 
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
     private VideoView videoView;
     private WebView webFallback;
     private ProgressBar loader;
     private String videoUrl = "";
     private String title = "Video dars";
+    private String csrfToken = "";
+    private int resourceId = 0;
+    private String semesterId = "24";
+    private String subjectType = "lecture";
     private boolean switchedToWeb = false;
+    private boolean sentCompleted = false;
+    private int lastDurationSec = 0;
+    private int lastPositionSec = 0;
+
+    private final Runnable progressTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (!switchedToWeb && videoView != null) {
+                try {
+                    if (videoView.isPlaying()) {
+                        lastPositionSec = videoView.getCurrentPosition() / 1000;
+                        lastDurationSec = Math.max(lastDurationSec, videoView.getDuration() / 1000);
+                        int pct = lastDurationSec > 0 ? Math.min(100, (lastPositionSec * 100) / lastDurationSec) : 0;
+                        sendProgress(lastPositionSec, lastDurationSec, pct, pct >= 90);
+                    }
+                } catch (Exception ignored) {}
+            }
+            handler.postDelayed(this, 15000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -55,6 +91,12 @@ public class VideoPlayerActivity extends Activity {
         videoUrl = getIntent().getStringExtra("url");
         String t = getIntent().getStringExtra("title");
         if (t != null && !t.trim().isEmpty()) title = t.trim();
+        csrfToken = safeStr(getIntent().getStringExtra("csrf_token"));
+        resourceId = getIntent().getIntExtra("resource_id", 0);
+        semesterId = safeStr(getIntent().getStringExtra("semester_id"));
+        if (semesterId.isEmpty()) semesterId = "24";
+        subjectType = safeStr(getIntent().getStringExtra("subject_type"));
+        if (subjectType.isEmpty()) subjectType = "lecture";
 
         if (videoUrl == null || videoUrl.isEmpty()) {
             finish();
@@ -65,22 +107,22 @@ public class VideoPlayerActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG_DARK);
 
-        // Top Bar
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(14), dp(12), dp(14), dp(12));
         top.setBackgroundColor(BG_CARD);
 
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(BG_DARK);
+        btnBg.setCornerRadius(dp(12));
+        btnBg.setStroke(dp(1), BORDER);
+
         ImageView back = new ImageView(this);
         back.setImageResource(R.drawable.ic_chevron);
         back.setRotation(180f);
         back.setColorFilter(TEXT);
         back.setPadding(dp(10), dp(10), dp(10), dp(10));
-        GradientDrawable btnBg = new GradientDrawable();
-        btnBg.setColor(BG_DARK);
-        btnBg.setCornerRadius(dp(12));
-        btnBg.setStroke(dp(1), BORDER);
         back.setBackground(btnBg);
         back.setOnClickListener(v -> finish());
         top.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));
@@ -108,18 +150,15 @@ public class VideoPlayerActivity extends Activity {
 
         root.addView(top);
 
-        // Player area
         FrameLayout stage = new FrameLayout(this);
         stage.setBackgroundColor(Color.BLACK);
 
         videoView = new VideoView(this);
-        FrameLayout.LayoutParams vLp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        stage.addView(videoView, vLp);
+        stage.addView(videoView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
 
         loader = new ProgressBar(this);
-        FrameLayout.LayoutParams lLp = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER);
-        stage.addView(loader, lLp);
+        stage.addView(loader, new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER));
 
         webFallback = new WebView(this);
         webFallback.setVisibility(View.GONE);
@@ -135,6 +174,7 @@ public class VideoPlayerActivity extends Activity {
         } else {
             playNative();
         }
+        handler.postDelayed(progressTicker, 15000);
     }
 
     private void playNative() {
@@ -144,14 +184,20 @@ public class VideoPlayerActivity extends Activity {
 
         videoView.setOnPreparedListener(mp -> {
             loader.setVisibility(View.GONE);
+            lastDurationSec = Math.max(0, mp.getDuration() / 1000);
             mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT);
             videoView.start();
         });
 
+        videoView.setOnCompletionListener(mp -> {
+            sentCompleted = true;
+            sendProgress(lastDurationSec, lastDurationSec, 100, true);
+            Toast.makeText(this, "Video yakunlandi ✓", Toast.LENGTH_SHORT).show();
+        });
+
         videoView.setOnErrorListener((mp, what, extra) -> {
-            if (!switchedToWeb) {
-                playInWebView();
-            } else {
+            if (!switchedToWeb) playInWebView();
+            else {
                 loader.setVisibility(View.GONE);
                 Toast.makeText(this, "Videoni ochib bo'lmadi", Toast.LENGTH_SHORT).show();
             }
@@ -164,9 +210,7 @@ public class VideoPlayerActivity extends Activity {
             if (cookies == null || cookies.isEmpty()) {
                 cookies = CookieManager.getInstance().getCookie("https://lms.tmci.uz");
             }
-            if (cookies != null && !cookies.isEmpty()) {
-                headers.put("Cookie", cookies);
-            }
+            if (cookies != null && !cookies.isEmpty()) headers.put("Cookie", cookies);
             headers.put("Referer", "https://lms.tmci.uz/");
             videoView.setVideoURI(Uri.parse(videoUrl), headers);
             videoView.requestFocus();
@@ -206,24 +250,72 @@ public class VideoPlayerActivity extends Activity {
         }
     }
 
+    private void sendProgress(int currentSec, int durationSec, int percent, boolean completed) {
+        if (resourceId <= 0) return;
+        executor.execute(() -> {
+            try {
+                String endpoint = "https://lms.tmci.uz/student/my-course/calendar/resource/update-progress";
+                String body = "_token=" + enc(csrfToken)
+                        + "&resource_id=" + resourceId
+                        + "&semester_id=" + enc(semesterId)
+                        + "&subject_type=" + enc(subjectType)
+                        + "&current_time=" + currentSec
+                        + "&watched_time=" + currentSec
+                        + "&duration=" + durationSec
+                        + "&progress=" + percent
+                        + "&is_completed=" + (completed ? "1" : "0");
+
+                HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+                conn.setRequestMethod("POST");
+                conn.setDoOutput(true);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                String cookies = CookieManager.getInstance().getCookie(endpoint);
+                if (cookies != null) conn.setRequestProperty("Cookie", cookies);
+                conn.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+                conn.setRequestProperty("Accept", "application/json");
+                conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
+                if (!csrfToken.isEmpty()) conn.setRequestProperty("X-CSRF-TOKEN", csrfToken);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+                conn.getResponseCode();
+                conn.disconnect();
+            } catch (Exception ignored) {}
+        });
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
-        try {
-            if (videoView != null && videoView.isPlaying()) videoView.pause();
-            if (webFallback != null) webFallback.onPause();
-        } catch (Exception ignored) {}
+        handler.removeCallbacks(progressTicker);
+        if (!switchedToWeb && videoView != null) {
+            try {
+                lastPositionSec = Math.max(lastPositionSec, videoView.getCurrentPosition() / 1000);
+                lastDurationSec = Math.max(lastDurationSec, videoView.getDuration() / 1000);
+                int pct = lastDurationSec > 0 ? Math.min(100, (lastPositionSec * 100) / lastDurationSec) : 0;
+                if (lastPositionSec > 0 && !sentCompleted) {
+                    sendProgress(lastPositionSec, lastDurationSec, pct, pct >= 90);
+                }
+                if (videoView.isPlaying()) videoView.pause();
+            } catch (Exception ignored) {}
+        }
+        try { if (webFallback != null) webFallback.onPause(); } catch (Exception ignored) {}
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        try {
-            if (videoView != null) videoView.stopPlayback();
-            if (webFallback != null) webFallback.destroy();
-        } catch (Exception ignored) {}
+        handler.removeCallbacks(progressTicker);
+        try { if (videoView != null) videoView.stopPlayback(); } catch (Exception ignored) {}
+        try { if (webFallback != null) webFallback.destroy(); } catch (Exception ignored) {}
+        executor.shutdown();
     }
 
+    private String safeStr(String s) { return s == null ? "" : s.trim(); }
+    private String enc(String s) {
+        try { return URLEncoder.encode(s == null ? "" : s, "UTF-8"); } catch (Exception e) { return ""; }
+    }
     private int dp(int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
     }

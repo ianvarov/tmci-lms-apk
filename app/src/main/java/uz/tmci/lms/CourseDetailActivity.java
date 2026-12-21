@@ -93,6 +93,9 @@ public class CourseDetailActivity extends Activity {
         loadCourse();
     }
 
+        private boolean skipFirstResume = true;
+    @Override protected void onResume() { super.onResume(); if (skipFirstResume) { skipFirstResume = false; return; } loadCourse(); }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
@@ -457,7 +460,7 @@ public class CourseDetailActivity extends Activity {
             card.addView(makeResourceRow(title, subtitle, iconRes, accent, done, v -> {
                 if ("video".equals(kind)) {
                     if (isDistance) requestStreamOrDownload(true, id, subjectType, title);
-                    else openInAppVideo("https://lms.tmci.uz/student/my-course/calendar/resource/view-video/" + subjectType + "-" + id, title);
+                    else openInAppVideo("https://lms.tmci.uz/student/my-course/calendar/resource/view-video/" + subjectType + "-" + id, title, id, subjectType);
                 } else if ("file".equals(kind)) {
                     if (isDistance) requestStreamOrDownload(false, id, subjectType, title);
                     else openExternal("https://lms.tmci.uz/student/my-course/calendar/resource/file-download/" + subjectType + "-" + id);
@@ -491,7 +494,7 @@ public class CourseDetailActivity extends Activity {
                 String targetUrl = json.optString("url", json.optString("hls_url", ""));
                 main.post(() -> {
                     if (!targetUrl.isEmpty()) {
-                        if (isStream) openInAppVideo(targetUrl, title);
+                        if (isStream) openInAppVideo(targetUrl, title, resourceId, subjectType);
                         else openExternal(targetUrl);
                     } else {
                         Toast.makeText(this, "Havola topilmadi, web ko'rinishda ochilmoqda", Toast.LENGTH_SHORT).show();
@@ -504,10 +507,14 @@ public class CourseDetailActivity extends Activity {
         });
     }
 
-    private void openInAppVideo(String url, String title) {
+    private void openInAppVideo(String url, String title, int resourceId, String subjectType) {
         Intent i = new Intent(this, VideoPlayerActivity.class);
         i.putExtra("url", url);
         i.putExtra("title", title);
+        i.putExtra("resource_id", resourceId);
+        i.putExtra("semester_id", semesterId);
+        i.putExtra("subject_type", subjectType);
+        i.putExtra("csrf_token", csrfToken);
         startActivity(i);
     }
 
