@@ -467,7 +467,7 @@ public class CourseDetailActivity extends Activity {
                 } else if ("scorm".equals(kind)) {
                     openWeb("https://lms.tmci.uz/distance/scorm/play/" + id + "?semester_id=" + semesterId + "&subject_type=" + subjectType, true);
                 } else if ("test".equals(kind)) {
-                    openWeb("https://lms.tmci.uz/student/my-course/calendar/" + itemId + "/test/" + id, true);
+                    Intent ti = new Intent(this, TestActivity.class); ti.putExtra("url", "https://lms.tmci.uz/student/my-course/calendar/" + itemId + "/test/" + id); ti.putExtra("title", title); startActivity(ti);
                 } else if (!directUrl.isEmpty()) {
                     openExternal(directUrl);
                 }

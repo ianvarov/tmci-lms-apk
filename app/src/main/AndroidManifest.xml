@@ -39,5 +39,6 @@
 
             <activity android:name=".CourseDetailActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
             <activity android:name=".VideoPlayerActivity" android:configChanges="orientation|screenSize" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
+            <activity android:name=".TestActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>
