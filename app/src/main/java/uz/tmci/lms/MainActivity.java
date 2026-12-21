@@ -49,6 +49,12 @@ public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "tmci_lms_prefs";
     private static final String KEY_CACHE_HTML = "cached_dashboard_html";
+    private static final String KEY_CACHE_SCHEDULE = "cached_schedule_html";
+    private static final String KEY_CACHE_GRADES = "cached_grades_html";
+    private static final String KEY_CACHE_INFO = "cached_info_html";
+    private static final String SCHEDULE_URL = "https://lms.tmci.uz/student/schedule";
+    private static final String GRADES_URL = "https://lms.tmci.uz/student/grades";
+    private static final String INFO_URL = "https://lms.tmci.uz/student/info";
     private static final String KEY_CACHE_COURSES = "cached_courses_html";
     private static final String COURSES_URL = "https://lms.tmci.uz/student/my-courses";
     private static final String KEY_OTA_CSS = "ota_css";
@@ -171,7 +177,7 @@ public class MainActivity extends Activity {
 
         dock.addView(dockTab("◫", "Jadval", false, v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            openPortal("https://lms.tmci.uz/student/schedule", false);
+            showNativeScheduleTab();
         }), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         dock.addView(dockTab("▤", "Fanlar", false, v -> {
@@ -181,7 +187,7 @@ public class MainActivity extends Activity {
 
         dock.addView(dockTab("↗", "Baholar", false, v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            openPortal("https://lms.tmci.uz/student/grades", false);
+            showNativeGradesTab();
         }), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         dock.addView(dockTab("⊞", "Menyu", false, v -> {
@@ -252,7 +258,7 @@ public class MainActivity extends Activity {
 
         new AlertDialog.Builder(this)
                 .setTitle("TMCI LMS — Bo'limlar")
-                .setItems(labels, (d, which) -> openPortal(urls[which], which == urls.length - 1))
+                .setItems(labels, (d, which) -> { if (urls[which].endsWith("/student/info")) showNativeInfoTab(); else openPortal(urls[which], which == urls.length - 1); })
                 .setNegativeButton("Yopish", null)
                 .show();
     }
@@ -847,5 +853,92 @@ public class MainActivity extends Activity {
                 if (conn != null) conn.disconnect();
             }
         }).start();
+    }
+
+    private void showNativeScheduleTab() {
+        String cached = prefs.getString(KEY_CACHE_SCHEDULE, "");
+        if (!cached.isEmpty()) {
+            ScheduleRenderer.render(this, contentList, cached, dark, this::fetchScheduleAsync);
+        } else {
+            renderEmptyLoading();
+        }
+        fetchScheduleAsync();
+    }
+
+    private void showNativeGradesTab() {
+        String cached = prefs.getString(KEY_CACHE_GRADES, "");
+        if (!cached.isEmpty()) {
+            GradesRenderer.render(this, contentList, cached, dark, this::fetchGradesAsync);
+        } else {
+            renderEmptyLoading();
+        }
+        fetchGradesAsync();
+    }
+
+    private void showNativeInfoTab() {
+        String cached = prefs.getString(KEY_CACHE_INFO, "");
+        if (!cached.isEmpty()) {
+            InfoRenderer.render(this, contentList, cached, dark, url -> openPortal(url, false), this::fetchInfoAsync);
+        } else {
+            renderEmptyLoading();
+        }
+        fetchInfoAsync();
+    }
+
+    private void fetchSimplePage(String url, String cacheKey, java.util.function.Consumer<String> onHtml) {
+        loadingBar.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            String cookies = CookieManager.getInstance().getCookie(BASE_URL);
+            if (cookies == null || cookies.isEmpty()) {
+                handler.post(() -> {
+                    loadingBar.setVisibility(View.GONE);
+                    openPortal(url, false);
+                });
+                return;
+            }
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(url).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(10000);
+                conn.setRequestProperty("Cookie", cookies);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TMCI-Native/3.2");
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line).append('\n');
+                    br.close();
+                    String html = sb.toString();
+                    prefs.edit().putString(cacheKey, html).apply();
+                    handler.post(() -> {
+                        loadingBar.setVisibility(View.GONE);
+                        onHtml.accept(html);
+                    });
+                } else {
+                    handler.post(() -> loadingBar.setVisibility(View.GONE));
+                }
+            } catch (Exception e) {
+                handler.post(() -> loadingBar.setVisibility(View.GONE));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    private void fetchScheduleAsync() {
+        fetchSimplePage(SCHEDULE_URL, KEY_CACHE_SCHEDULE,
+                html -> ScheduleRenderer.render(this, contentList, html, dark, this::fetchScheduleAsync));
+    }
+
+    private void fetchGradesAsync() {
+        fetchSimplePage(GRADES_URL, KEY_CACHE_GRADES,
+                html -> GradesRenderer.render(this, contentList, html, dark, this::fetchGradesAsync));
+    }
+
+    private void fetchInfoAsync() {
+        fetchSimplePage(INFO_URL, KEY_CACHE_INFO,
+                html -> InfoRenderer.render(this, contentList, html, dark, url -> openPortal(url, false), this::fetchInfoAsync));
     }
 }
