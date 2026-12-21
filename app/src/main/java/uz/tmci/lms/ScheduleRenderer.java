@@ -15,6 +15,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,7 +23,9 @@ import java.util.Map;
 
 public final class ScheduleRenderer {
     public interface UrlOpener { void open(String url); }
-    private static int currentFilter = 1; // 0 = Bugun, 1 = Hafta, 2 = Barchasi
+    private static int currentFilter = 2; // default: Barchasi (bo'sh chiqmasligi uchun)
+    private static final String[] MONTHS = {"Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentyabr","Oktyabr","Noyabr","Dekabr"};
+    private static final String[] DAYS = {"Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"};
 
     private ScheduleRenderer() {}
 
@@ -49,9 +52,8 @@ public final class ScheduleRenderer {
 
         Collections.sort(events, (a, b) -> a.optString("start").compareTo(b.optString("start")));
         root.addView(UiKit.header(ctx, "Dars jadvali",
-                events.isEmpty() ? "Ma'lumot yuklanmadi" : events.size() + " ta dars topildi", onRefresh));
+                events.isEmpty() ? "Ma'lumot yuklanmadi" : events.size() + " ta dars", onRefresh));
 
-        // Filter chiplari
         LinearLayout chips = new LinearLayout(ctx);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         String[] labels = {"Bugun", "Hafta", "Barchasi"};
@@ -92,18 +94,19 @@ public final class ScheduleRenderer {
         }
 
         if (grouped.isEmpty()) {
-            root.addView(UiKit.emptyState(ctx, "Bu oraliqda dars yo'q", "Boshqa filtrni tanlab ko'ring yoki yangilang.",
-                    "Portalda ochish", () -> opener.open("https://lms.tmci.uz/student/schedule")));
+            root.addView(UiKit.emptyState(ctx, "Bu oraliqda dars yo'q", "Boshqa filtrni tanlab ko'ring.",
+                    "Barchasini ko'rish", () -> { currentFilter = 2; render(ctx, root, html, onRefresh, opener); }));
             return;
         }
 
         for (Map.Entry<String, List<JSONObject>> entry : grouped.entrySet()) {
-            String dayLabel = entry.getKey().equals(todayStr) ? "Bugun · " + entry.getKey() : entry.getKey();
-            TextView dh = UiKit.text(ctx, dayLabel, 13, UiKit.brand(ctx), true);
+            String pretty = formatUzDate(entry.getKey());
+            if (entry.getKey().equals(todayStr)) pretty = "Bugun · " + pretty;
+            TextView dh = UiKit.text(ctx, pretty, 13, UiKit.brand(ctx), true);
             dh.setPadding(UiKit.dp(ctx, 4), UiKit.dp(ctx, 4), 0, UiKit.dp(ctx, 8));
             root.addView(dh);
 
-            LinearLayout dayCard = UiKit.card(ctx, 14, 6);
+            LinearLayout dayCard = UiKit.card(ctx, 14, 4);
             List<JSONObject> list = entry.getValue();
             for (int i = 0; i < list.size(); i++) {
                 JSONObject e = list.get(i);
@@ -114,13 +117,12 @@ public final class ScheduleRenderer {
                 boolean cancelled = e.optBoolean("cancelled", false);
                 JSONObject ci = e.optJSONObject("check_in");
                 boolean checked = ci != null && ci.optBoolean("ok", false);
-
                 int barColor = cancelled ? UiKit.errFg(ctx) : safeColor(e.optString("color", ""), UiKit.brand(ctx));
 
                 LinearLayout row = new LinearLayout(ctx);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(0, UiKit.dp(ctx, 11), 0, UiKit.dp(ctx, 11));
+                row.setPadding(0, UiKit.dp(ctx, 12), 0, UiKit.dp(ctx, 12));
                 row.setOnClickListener(v -> opener.open("https://lms.tmci.uz/student/schedule"));
 
                 LinearLayout timeCol = new LinearLayout(ctx);
@@ -128,11 +130,11 @@ public final class ScheduleRenderer {
                 timeCol.setGravity(Gravity.END);
                 timeCol.addView(UiKit.text(ctx, sTime, 13, UiKit.ink(ctx), true));
                 timeCol.addView(UiKit.text(ctx, eTime, 11, UiKit.muted(ctx), false));
-                row.addView(timeCol, new LinearLayout.LayoutParams(UiKit.dp(ctx, 50), LinearLayout.LayoutParams.WRAP_CONTENT));
+                row.addView(timeCol, new LinearLayout.LayoutParams(UiKit.dp(ctx, 48), LinearLayout.LayoutParams.WRAP_CONTENT));
 
                 View bar = new View(ctx);
                 bar.setBackground(UiKit.round(ctx, barColor, 0, 0, 99));
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(UiKit.dp(ctx, 4), UiKit.dp(ctx, 38));
+                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(UiKit.dp(ctx, 4), UiKit.dp(ctx, 34));
                 blp.leftMargin = UiKit.dp(ctx, 12);
                 blp.rightMargin = UiKit.dp(ctx, 12);
                 row.addView(bar, blp);
@@ -142,34 +144,37 @@ public final class ScheduleRenderer {
                 TextView st = UiKit.text(ctx, subject, 14, UiKit.ink(ctx), true);
                 st.setMaxLines(2);
                 mid.addView(st);
-
-                LinearLayout tags = new LinearLayout(ctx);
-                tags.setOrientation(LinearLayout.HORIZONTAL);
-                tags.setPadding(0, UiKit.dp(ctx, 5), 0, 0);
                 if (!type.isEmpty()) {
-                    tags.addView(UiKit.badge(ctx, type, UiKit.muted(ctx), UiKit.surface2(ctx)));
+                    TextView tvType = UiKit.text(ctx, type, 11.5f, UiKit.muted(ctx), false);
+                    tvType.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
+                    mid.addView(tvType);
                 }
-                if (cancelled) {
-                    TextView b = UiKit.badge(ctx, "Bekor qilingan", UiKit.errFg(ctx), UiKit.errBg(ctx));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                    lp.leftMargin = UiKit.dp(ctx, 6);
-                    tags.addView(b, lp);
-                } else if (checked) {
-                    TextView b = UiKit.badge(ctx, "✓ Davomat bor", UiKit.okFg(ctx), UiKit.okBg(ctx));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                    lp.leftMargin = UiKit.dp(ctx, 6);
-                    tags.addView(b, lp);
-                }
-                mid.addView(tags);
                 row.addView(mid, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+                if (cancelled) {
+                    row.addView(UiKit.badge(ctx, "Bekor", UiKit.errFg(ctx), UiKit.errBg(ctx)));
+                } else if (checked) {
+                    TextView ok = UiKit.text(ctx, "✓", 14, UiKit.okFg(ctx), true);
+                    ok.setGravity(Gravity.CENTER);
+                    ok.setBackground(UiKit.round(ctx, UiKit.okBg(ctx), 0, 0, 99));
+                    row.addView(ok, new LinearLayout.LayoutParams(UiKit.dp(ctx, 28), UiKit.dp(ctx, 28)));
+                }
 
                 dayCard.addView(row);
                 if (i < list.size() - 1) dayCard.addView(UiKit.divider(ctx));
             }
-            root.addView(dayCard, UiKit.vParams(UiKit.dp(ctx, 14)));
+            root.addView(dayCard, UiKit.vParams(UiKit.dp(ctx, 12)));
         }
+    }
+
+    private static String formatUzDate(String iso) {
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+            Date d = sdf.parse(iso);
+            Calendar c = Calendar.getInstance();
+            c.setTime(d);
+            return c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)] + " · " + DAYS[c.get(Calendar.DAY_OF_WEEK) - 1];
+        } catch (Exception e) { return iso; }
     }
 
     private static String extractTime(String iso) {

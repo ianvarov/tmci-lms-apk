@@ -1,7 +1,6 @@
 package uz.tmci.lms;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
@@ -44,8 +43,10 @@ public class MainActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler ui = new Handler(Looper.getMainLooper());
 
+    private FrameLayout rootFrame;
     private ScrollView scrollView;
     private LinearLayout content;
+    private FrameLayout menuOverlay;
     private final LinearLayout[] tabViews = new LinearLayout[5];
     private final TextView[] tabIcons = new TextView[5];
     private final TextView[] tabLabels = new TextView[5];
@@ -64,8 +65,8 @@ public class MainActivity extends Activity {
                     View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
 
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(UiKit.bg(this));
+        rootFrame = new FrameLayout(this);
+        rootFrame.setBackgroundColor(UiKit.bg(this));
 
         scrollView = new ScrollView(this);
         scrollView.setVerticalScrollBarEnabled(false);
@@ -75,7 +76,7 @@ public class MainActivity extends Activity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(UiKit.dp(this, 16), UiKit.dp(this, 12), UiKit.dp(this, 16), UiKit.dp(this, 108));
         scrollView.addView(content);
-        frame.addView(scrollView, new FrameLayout.LayoutParams(
+        rootFrame.addView(scrollView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout dock = buildDock();
@@ -85,9 +86,14 @@ public class MainActivity extends Activity {
         dlp.leftMargin = UiKit.dp(this, 14);
         dlp.rightMargin = UiKit.dp(this, 14);
         dlp.bottomMargin = UiKit.dp(this, 14);
-        frame.addView(dock, dlp);
+        rootFrame.addView(dock, dlp);
 
-        setContentView(frame);
+        menuOverlay = buildBottomSheetMenu();
+        menuOverlay.setVisibility(View.GONE);
+        rootFrame.addView(menuOverlay, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        setContentView(rootFrame);
         selectTab(0, true);
     }
 
@@ -95,6 +101,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         if (activeTab < 4) fetchTab(activeTab, false);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (menuOverlay != null && menuOverlay.getVisibility() == View.VISIBLE) {
+            hideMenu();
+            return;
+        }
+        if (activeTab != 0) {
+            selectTab(0, true);
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override
@@ -122,7 +141,7 @@ public class MainActivity extends Activity {
             tab.setPadding(UiKit.dp(this, 4), UiKit.dp(this, 6), UiKit.dp(this, 4), UiKit.dp(this, 6));
             tab.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                if (idx == 4) showMenuDialog();
+                if (idx == 4) showMenu();
                 else selectTab(idx, true);
             });
 
@@ -148,6 +167,108 @@ public class MainActivity extends Activity {
         return dock;
     }
 
+    private FrameLayout buildBottomSheetMenu() {
+        FrameLayout overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(Color.parseColor("#88000000"));
+        overlay.setOnClickListener(v -> hideMenu());
+
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        sheet.setBackground(UiKit.round(this, UiKit.surface(this), 0, 0, 28));
+        sheet.setElevation(UiKit.dp(this, 20));
+        sheet.setPadding(UiKit.dp(this, 18), UiKit.dp(this, 12), UiKit.dp(this, 18), UiKit.dp(this, 24));
+        sheet.setClickable(true);
+
+        // Drag handle
+        View handle = new View(this);
+        handle.setBackground(UiKit.round(this, UiKit.line(this), 0, 0, 99));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(UiKit.dp(this, 42), UiKit.dp(this, 4));
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
+        hlp.bottomMargin = UiKit.dp(this, 14);
+        sheet.addView(handle, hlp);
+
+        TextView title = UiKit.text(this, "Menyu", 20, UiKit.ink(this), true);
+        title.setPadding(UiKit.dp(this, 4), 0, 0, UiKit.dp(this, 12));
+        sheet.addView(title);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+
+        String[][] items = {
+            {"◉", "Ma'lumot va Kontrakt", "Native · Profil va to'lovlar", "INFO"},
+            {"◷", "Onlayn jadval", "Jonli dars jadvali", "https://lms.tmci.uz/student/schedule/online-timetable"},
+            {"▤", "Shaxsiy reja", "O'quv reja va fanlar", "https://lms.tmci.uz/student/study-plan"},
+            {"◫", "Akademik kalendar", "Semestr sanalari", "https://lms.tmci.uz/student/academic-calendar"},
+            {"!", "E'lonlar", "Institut yangiliklari", "https://lms.tmci.uz/dashboard/announcement"},
+            {"◆", "Talaba xizmatlari", "Ma'lumotnomalar", "https://lms.tmci.uz/student/certificate"},
+            {"▥", "Kutubxona", "Kitoblar va manbalar", "https://lms.tmci.uz/student/books"},
+            {"✓", "So'rovnomalar", "Talaba fikri", "https://lms.tmci.uz/student/evaluation"},
+            {"⚙", "Sozlamalar", "Parolni o'zgartirish", "https://lms.tmci.uz/profile/password"},
+            {"?", "FAQ", "Ko'p beriladigan savollar", "https://lms.tmci.uz/dashboard/faq"},
+            {"↪", "Hisobni almashtirish", "Qayta kirish (Login)", "LOGIN"}
+        };
+
+        for (int i = 0; i < items.length; i++) {
+            final String[] it = items[i];
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(UiKit.dp(this, 10), UiKit.dp(this, 11), UiKit.dp(this, 10), UiKit.dp(this, 11));
+            row.setBackground(UiKit.ripple(this, UiKit.round(this, UiKit.surface2(this), 0, 0, 16)));
+            row.setOnClickListener(v -> {
+                hideMenu();
+                if ("INFO".equals(it[3])) selectTab(5, true);
+                else if ("LOGIN".equals(it[3])) openPortal("https://lms.tmci.uz/auth/login", true);
+                else openPortal(it[3], false);
+            });
+
+            TextView ic = UiKit.text(this, it[0], 15, UiKit.brand(this), true);
+            ic.setGravity(Gravity.CENTER);
+            ic.setBackground(UiKit.round(this, UiKit.brandSoft(this), 0, 0, 12));
+            row.addView(ic, new LinearLayout.LayoutParams(UiKit.dp(this, 38), UiKit.dp(this, 38)));
+
+            LinearLayout tx = new LinearLayout(this);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setPadding(UiKit.dp(this, 12), 0, 0, 0);
+            tx.addView(UiKit.text(this, it[1], 14, UiKit.ink(this), true));
+            tx.addView(UiKit.text(this, it[2], 11.5f, UiKit.muted(this), false));
+            row.addView(tx, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+            row.addView(UiKit.text(this, "›", 20, UiKit.muted(this), true));
+
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = UiKit.dp(this, 6);
+            list.addView(row, rlp);
+        }
+
+        sv.addView(list);
+        sheet.addView(sv, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(this, 430)));
+
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+        slp.gravity = Gravity.BOTTOM;
+        slp.leftMargin = UiKit.dp(this, 10);
+        slp.rightMargin = UiKit.dp(this, 10);
+        slp.bottomMargin = UiKit.dp(this, 10);
+        overlay.addView(sheet, slp);
+        return overlay;
+    }
+
+    private void showMenu() {
+        menuOverlay.setAlpha(0f);
+        menuOverlay.setVisibility(View.VISIBLE);
+        menuOverlay.animate().alpha(1f).setDuration(180).start();
+    }
+
+    private void hideMenu() {
+        menuOverlay.animate().alpha(0f).setDuration(140)
+                .withEndAction(() -> menuOverlay.setVisibility(View.GONE)).start();
+    }
+
     private void updateDockActive(int idx) {
         for (int i = 0; i < 5; i++) {
             boolean active = (i == idx);
@@ -165,8 +286,7 @@ public class MainActivity extends Activity {
         updateDockActive(idx);
         if (scrollTop) scrollView.scrollTo(0, 0);
 
-        String cacheKey = keyForTab(idx);
-        String cached = prefs.getString(cacheKey, null);
+        String cached = prefs.getString(keyForTab(idx), null);
         if (cached != null && !cached.isEmpty()) {
             renderTab(idx, cached);
         } else {
@@ -191,6 +311,17 @@ public class MainActivity extends Activity {
         String h1 = doc.select("main#sp-main h1").text().trim();
         if (h1.isEmpty()) h1 = "Xush kelibsiz";
 
+        // Pre-compute overall attendance % and today's class count for Hero subtitle
+        int attPct = 0, todayCount = 0;
+        for (Element sec : doc.select("section.sp-card")) {
+            String h2 = sec.select("h2").text().trim();
+            if (h2.contains("Bugun")) {
+                todayCount = sec.select("div.rounded-xl").size();
+            } else if (h2.contains("Davomat")) {
+                attPct = computeAttendancePct(sec);
+            }
+        }
+
         // Hero Gradient Card
         LinearLayout hero = new LinearLayout(this);
         hero.setOrientation(LinearLayout.HORIZONTAL);
@@ -201,11 +332,16 @@ public class MainActivity extends Activity {
 
         LinearLayout heroLeft = new LinearLayout(this);
         heroLeft.setOrientation(LinearLayout.VERTICAL);
-        heroLeft.addView(UiKit.text(this, "TMCI STUDENT PORTAL", 11, Color.parseColor("#FECDD3"), true));
+        heroLeft.addView(UiKit.text(this, "TMCI STUDENT PORTAL", 10.5f, Color.parseColor("#FECDD3"), true));
         TextView nameTv = UiKit.text(this, h1, 22, Color.WHITE, true);
-        nameTv.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        nameTv.setPadding(0, UiKit.dp(this, 5), 0, 0);
         nameTv.setMaxLines(2);
         heroLeft.addView(nameTv);
+
+        String meta = "Bugun " + todayCount + " ta dars" + (attPct > 0 ? "  ·  Davomat " + attPct + "%" : "");
+        TextView metaTv = UiKit.text(this, meta, 12.5f, Color.parseColor("#FFE4E6"), false);
+        metaTv.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        heroLeft.addView(metaTv);
         hero.addView(heroLeft, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView refBtn = new TextView(this);
@@ -218,20 +354,16 @@ public class MainActivity extends Activity {
         hero.addView(refBtn, new LinearLayout.LayoutParams(UiKit.dp(this, 42), UiKit.dp(this, 42)));
         content.addView(hero, UiKit.vParams(UiKit.dp(this, 14)));
 
-        Elements sections = doc.select("section.sp-card");
-        for (Element sec : sections) {
+        for (Element sec : doc.select("section.sp-card")) {
             String h2 = sec.select("h2").text().trim();
             if (h2.contains("Davomat")) {
                 LinearLayout card = UiKit.card(this, 16, 16);
-                card.setOnClickListener(v -> openPortal(URL_DASH, false));
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
 
                 AttendanceRingView ring = new AttendanceRingView(this);
-                int pct = UiKit.parsePercent(sec.select("p.text-\\[24px\\]").text());
-                if (pct == 0) pct = UiKit.parsePercent(sec.text());
-                ring.setPercent(pct);
+                ring.setPercent(computeAttendancePct(sec));
                 row.addView(ring, new LinearLayout.LayoutParams(UiKit.dp(this, 96), UiKit.dp(this, 96)));
 
                 LinearLayout info = new LinearLayout(this);
@@ -242,7 +374,7 @@ public class MainActivity extends Activity {
                 Elements dds = sec.select("dl dd");
                 for (int i = 0; i < Math.min(dts.size(), dds.size()); i++) {
                     String line = dts.get(i).text().trim() + ": " + dds.get(i).text().trim();
-                    TextView tv = UiKit.text(this, line, 12.5f, UiKit.muted(this), false);
+                    TextView tv = UiKit.text(this, line, 13, UiKit.muted(this), false);
                     tv.setPadding(0, UiKit.dp(this, 3), 0, 0);
                     info.addView(tv);
                 }
@@ -252,10 +384,17 @@ public class MainActivity extends Activity {
             } else if (h2.contains("Bugun")) {
                 LinearLayout card = UiKit.card(this, 16, 14);
                 card.setOnClickListener(v -> selectTab(1, true));
-                card.addView(UiKit.text(this, "Bugungi darslar", 16, UiKit.ink(this), true));
+                LinearLayout hRow = new LinearLayout(this);
+                hRow.setOrientation(LinearLayout.HORIZONTAL);
+                hRow.setGravity(Gravity.CENTER_VERTICAL);
+                hRow.addView(UiKit.text(this, "Bugungi darslar", 16, UiKit.ink(this), true),
+                        new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                hRow.addView(UiKit.text(this, "Hammasi ›", 12, UiKit.brand(this), true));
+                card.addView(hRow);
+
                 Elements items = sec.select("div.rounded-xl");
                 if (items.isEmpty()) {
-                    TextView empty = UiKit.text(this, "Bugun darslar rejalashtirilmagan", 13, UiKit.muted(this), false);
+                    TextView empty = UiKit.text(this, "Bugun darslar yo'q", 13, UiKit.muted(this), false);
                     empty.setPadding(0, UiKit.dp(this, 8), 0, 0);
                     card.addView(empty);
                 } else {
@@ -268,7 +407,7 @@ public class MainActivity extends Activity {
                         r.setGravity(Gravity.CENTER_VERTICAL);
                         r.setPadding(0, UiKit.dp(this, 10), 0, UiKit.dp(this, 10));
                         TextView tvT = UiKit.text(this, tm, 12.5f, UiKit.brand(this), true);
-                        tvT.setMinWidth(UiKit.dp(this, 84));
+                        tvT.setMinWidth(UiKit.dp(this, 86));
                         r.addView(tvT);
                         TextView tvS = UiKit.text(this, sb, 13.5f, UiKit.ink(this), true);
                         tvS.setMaxLines(2);
@@ -281,14 +420,21 @@ public class MainActivity extends Activity {
             } else if (h2.contains("Fanlarim")) {
                 LinearLayout card = UiKit.card(this, 16, 14);
                 card.setOnClickListener(v -> selectTab(2, true));
-                card.addView(UiKit.text(this, "Fanlarim", 16, UiKit.ink(this), true));
+                LinearLayout hRow = new LinearLayout(this);
+                hRow.setOrientation(LinearLayout.HORIZONTAL);
+                hRow.setGravity(Gravity.CENTER_VERTICAL);
+                hRow.addView(UiKit.text(this, "Fanlarim", 16, UiKit.ink(this), true),
+                        new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                hRow.addView(UiKit.text(this, "Hammasi ›", 12, UiKit.brand(this), true));
+                card.addView(hRow);
+
                 Elements items = sec.select("div.rounded-2xl");
                 for (int i = 0; i < Math.min(4, items.size()); i++) {
                     Element it = items.get(i);
                     String name = it.select("p.line-clamp-3").text().trim();
-                    String chip = it.select("span.sp-chip").text().trim();
                     String pctStr = it.select("div.mb-1\\.5 span.font-semibold").text().trim();
-                    int pct = UiKit.parsePercent(pctStr.isEmpty() ? chip : pctStr);
+                    int pct = UiKit.parsePercent(pctStr);
+                    int barC = pct >= 80 ? UiKit.okFg(this) : UiKit.brand(this);
 
                     LinearLayout row = new LinearLayout(this);
                     row.setOrientation(LinearLayout.VERTICAL);
@@ -299,11 +445,11 @@ public class MainActivity extends Activity {
                     TextView nt = UiKit.text(this, name, 13.5f, UiKit.ink(this), true);
                     nt.setMaxLines(1);
                     top.addView(nt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-                    if (!pctStr.isEmpty()) top.addView(UiKit.badge(this, pctStr, UiKit.brand(this), UiKit.brandSoft(this)));
+                    if (!pctStr.isEmpty()) top.addView(UiKit.badge(this, pctStr, barC, pct >= 80 ? UiKit.okBg(this) : UiKit.brandSoft(this)));
                     row.addView(top);
-                    View pb = UiKit.progressBar(this, pct, UiKit.brand(this));
+                    View pb = UiKit.progressBar(this, pct, barC);
                     LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(this, 7));
+                            LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(this, 6));
                     pblp.topMargin = UiKit.dp(this, 6);
                     row.addView(pb, pblp);
                     card.addView(row);
@@ -317,7 +463,7 @@ public class MainActivity extends Activity {
                 String big = sec.select("p.text-\\[24px\\]").text().trim();
                 if (!big.isEmpty()) {
                     TextView bv = UiKit.text(this, big, 22, UiKit.brand(this), true);
-                    bv.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 6));
+                    bv.setPadding(0, UiKit.dp(this, 6), 0, UiKit.dp(this, 4));
                     card.addView(bv);
                 }
                 String sub = sec.select("p.mt-1\\.5").text().trim();
@@ -325,6 +471,27 @@ public class MainActivity extends Activity {
                 content.addView(card, UiKit.vParams(UiKit.dp(this, 12)));
             }
         }
+    }
+
+    private int computeAttendancePct(Element sec) {
+        int attended = -1, missed = -1;
+        Elements dts = sec.select("dl dt");
+        Elements dds = sec.select("dl dd");
+        for (int i = 0; i < Math.min(dts.size(), dds.size()); i++) {
+            String k = dts.get(i).text().toLowerCase();
+            String v = dds.get(i).text().replaceAll("[^0-9]", "");
+            if (v.isEmpty()) continue;
+            try {
+                int num = Integer.parseInt(v);
+                if (k.contains("qatnash")) attended = num;
+                else if (k.contains("qoldir")) missed = num;
+            } catch (Exception ignored) {}
+        }
+        if (attended >= 0 && missed >= 0 && (attended + missed) > 0) {
+            return Math.round(attended * 100f / (attended + missed));
+        }
+        int fallback = UiKit.parsePercent(sec.select("p.text-\\[24px\\]").text());
+        return fallback > 0 ? fallback : UiKit.parsePercent(sec.text());
     }
 
     private void fetchTab(int idx, boolean showToast) {
@@ -337,7 +504,7 @@ public class MainActivity extends Activity {
                 conn.setInstanceFollowRedirects(true);
                 conn.setConnectTimeout(12000);
                 conn.setReadTimeout(12000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 Android TMCI-LMS-App/4.0");
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 Android TMCI-LMS-App/4.1");
                 if (cookie != null && !cookie.isEmpty()) conn.setRequestProperty("Cookie", cookie);
 
                 int code = conn.getResponseCode();
@@ -369,50 +536,12 @@ public class MainActivity extends Activity {
                         content.removeAllViews();
                         content.addView(UiKit.header(this, titleForTab(idx), "Aloqa yo'q", () -> fetchTab(idx, true)));
                         content.addView(UiKit.emptyState(this, "Internetga ulanib bo'lmadi",
-                                "Qayta urinib ko'ring yoki portaldan oching.",
+                                "Qayta urinib ko'ring.",
                                 "Portalda ochish", () -> openPortal(url, false)));
                     }
                 });
             }
         });
-    }
-
-    private void showMenuDialog() {
-        String[] items = {
-            "Ma'lumot / Kontrakt (Native)",
-            "Onlayn jadval",
-            "Individual shaxsiy reja",
-            "Akademik kalendar",
-            "E'lonlar",
-            "Talaba xizmatlari",
-            "Kutubxona",
-            "So'rovnomalar",
-            "Sozlamalar (Parol)",
-            "FAQ",
-            "Kirish / Hisobni almashtirish"
-        };
-        String[] urls = {
-            null,
-            "https://lms.tmci.uz/student/schedule/online-timetable",
-            "https://lms.tmci.uz/student/study-plan",
-            "https://lms.tmci.uz/student/academic-calendar",
-            "https://lms.tmci.uz/dashboard/announcement",
-            "https://lms.tmci.uz/student/certificate",
-            "https://lms.tmci.uz/student/books",
-            "https://lms.tmci.uz/student/evaluation",
-            "https://lms.tmci.uz/profile/password",
-            "https://lms.tmci.uz/dashboard/faq",
-            "https://lms.tmci.uz/auth/login"
-        };
-
-        new AlertDialog.Builder(this)
-                .setTitle("TMCI Menyu")
-                .setItems(items, (d, which) -> {
-                    if (which == 0) selectTab(5, true);
-                    else if (which == urls.length - 1) openPortal(urls[which], true);
-                    else openPortal(urls[which], false);
-                })
-                .show();
     }
 
     private void openPortal(String url, boolean returnOnDashboard) {

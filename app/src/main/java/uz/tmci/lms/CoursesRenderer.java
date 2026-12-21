@@ -9,9 +9,12 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class CoursesRenderer {
     public interface UrlOpener { void open(String url); }
+    private static final Pattern LEAD_NUM = Pattern.compile("^(\\d+)\\s*(.*)$");
 
     private CoursesRenderer() {}
 
@@ -19,7 +22,7 @@ public final class CoursesRenderer {
         root.removeAllViews();
         Document doc = Jsoup.parse(html, "https://lms.tmci.uz/");
         Elements cards = doc.select("div[data-course-cards] article.sp-card");
-        String subtitle = cards.isEmpty() ? "Joriy semestr fanlari" : cards.size() + " ta faol fan";
+        String subtitle = cards.isEmpty() ? "Joriy semestr fanlari" : cards.size() + " ta faol modul";
         root.addView(UiKit.header(ctx, "Mening fanlarim", subtitle, onRefresh));
 
         Elements stats = doc.select("div[data-course-cards] dl > div");
@@ -30,14 +33,24 @@ public final class CoursesRenderer {
             for (int i = 0; i < max; i++) {
                 Element st = stats.get(i);
                 String lbl = st.select("dt").text().trim();
-                String val = st.select("dd").text().trim();
-                LinearLayout box = UiKit.card(ctx, 12, 12);
+                String rawVal = st.select("dd").text().trim();
+                Matcher m = LEAD_NUM.matcher(rawVal);
+                String num = m.matches() ? m.group(1) : rawVal;
+
+                LinearLayout box = UiKit.card(ctx, 10, 14);
                 box.setGravity(Gravity.CENTER);
-                box.addView(UiKit.text(ctx, val.isEmpty() ? "—" : val, 18, UiKit.brand(ctx), true));
-                TextView l = UiKit.text(ctx, lbl, 11, UiKit.muted(ctx), false);
-                l.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
-                l.setMaxLines(1);
-                box.addView(l);
+                int numColor = (i == 2 && !"0".equals(num)) ? UiKit.errFg(ctx)
+                             : (i == 1 ? UiKit.warnFg(ctx) : UiKit.brand(ctx));
+                TextView numTv = UiKit.text(ctx, num.isEmpty() ? "0" : num, 24, numColor, true);
+                numTv.setGravity(Gravity.CENTER);
+                box.addView(numTv);
+
+                TextView lTv = UiKit.text(ctx, lbl, 11, UiKit.muted(ctx), true);
+                lTv.setGravity(Gravity.CENTER);
+                lTv.setMaxLines(1);
+                lTv.setPadding(0, UiKit.dp(ctx, 3), 0, 0);
+                box.addView(lTv);
+
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 if (i < max - 1) lp.rightMargin = UiKit.dp(ctx, 8);
                 strip.addView(box, lp);
@@ -46,7 +59,7 @@ public final class CoursesRenderer {
         }
 
         if (cards.isEmpty()) {
-            root.addView(UiKit.emptyState(ctx, "Fanlar topilmadi", "Ma'lumotni yangilab ko'ring yoki portaldan oching.",
+            root.addView(UiKit.emptyState(ctx, "Fanlar topilmadi", "Yangilab ko'ring yoki portaldan oching.",
                     "Portalda ochish", () -> opener.open("https://lms.tmci.uz/student/my-courses")));
             return;
         }
@@ -57,9 +70,9 @@ public final class CoursesRenderer {
             String courseUrl = link != null ? link.absUrl("href") : "https://lms.tmci.uz/student/my-courses";
             Element attLink = art.selectFirst("a[title=Davomat]");
             String attUrl = attLink != null ? attLink.absUrl("href") : courseUrl;
-            String attVal = attLink != null ? attLink.select("span.font-semibold").text().trim() : "";
+            String missedVal = attLink != null ? attLink.select("span.font-semibold").text().trim() : "";
             String progText = art.select("div.mb-1\\.5 span.font-bold").text().trim();
-            if (progText.isEmpty()) progText = attVal;
+            if (progText.isEmpty()) progText = missedVal;
             int pct = UiKit.parsePercent(progText);
 
             LinearLayout c = UiKit.card(ctx, 16, 15);
@@ -68,11 +81,14 @@ public final class CoursesRenderer {
 
             LinearLayout top = new LinearLayout(ctx);
             top.setOrientation(LinearLayout.HORIZONTAL);
-            top.setGravity(Gravity.TOP);
+            top.setGravity(Gravity.CENTER_VERTICAL);
+
+            int accent = pct >= 80 ? UiKit.okFg(ctx) : (pct >= 65 ? UiKit.brand(ctx) : UiKit.errFg(ctx));
+            int accentBg = pct >= 80 ? UiKit.okBg(ctx) : (pct >= 65 ? UiKit.brandSoft(ctx) : UiKit.errBg(ctx));
 
             View stripe = new View(ctx);
-            stripe.setBackground(UiKit.round(ctx, UiKit.brand(ctx), 0, 0, 99));
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(UiKit.dp(ctx, 4), UiKit.dp(ctx, 38));
+            stripe.setBackground(UiKit.round(ctx, accent, 0, 0, 99));
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(UiKit.dp(ctx, 4), UiKit.dp(ctx, 36));
             slp.rightMargin = UiKit.dp(ctx, 12);
             top.addView(stripe, slp);
 
@@ -82,49 +98,47 @@ public final class CoursesRenderer {
             tvTitle.setMaxLines(2);
             info.addView(tvTitle);
 
-            Elements metaItems = art.select("p.flex.items-center");
-            for (Element m : metaItems) {
+            for (Element m : art.select("p.flex.items-center")) {
                 String mt = m.text().trim();
                 if (!mt.isEmpty() && !mt.equals(title)) {
                     TextView mv = UiKit.text(ctx, mt, 12, UiKit.muted(ctx), false);
-                    mv.setPadding(0, UiKit.dp(ctx, 3), 0, 0);
+                    mv.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
                     mv.setMaxLines(1);
                     info.addView(mv);
+                    break;
                 }
             }
             top.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            if (!progText.isEmpty()) {
+                top.addView(UiKit.badge(ctx, progText, accent, accentBg));
+            }
             c.addView(top);
 
             if (!progText.isEmpty()) {
-                LinearLayout pRow = new LinearLayout(ctx);
-                pRow.setOrientation(LinearLayout.HORIZONTAL);
-                pRow.setGravity(Gravity.CENTER_VERTICAL);
-                pRow.setPadding(0, UiKit.dp(ctx, 12), 0, UiKit.dp(ctx, 6));
-                pRow.addView(UiKit.text(ctx, "Jarayon / Davomat", 12, UiKit.muted(ctx), false),
-                        new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-                int fg = pct >= 80 ? UiKit.okFg(ctx) : (pct >= 50 ? UiKit.brand(ctx) : UiKit.warnFg(ctx));
-                int bg = pct >= 80 ? UiKit.okBg(ctx) : (pct >= 50 ? UiKit.brandSoft(ctx) : UiKit.warnBg(ctx));
-                pRow.addView(UiKit.badge(ctx, progText, fg, bg));
-                c.addView(pRow);
-                c.addView(UiKit.progressBar(ctx, pct, fg));
+                View pb = UiKit.progressBar(ctx, pct, accent);
+                LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(ctx, 7));
+                pblp.topMargin = UiKit.dp(ctx, 12);
+                c.addView(pb, pblp);
             }
 
             LinearLayout actions = new LinearLayout(ctx);
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, UiKit.dp(ctx, 12), 0, 0);
 
-            TextView btnAtt = UiKit.text(ctx, attVal.isEmpty() ? "Davomat" : "Davomat · " + attVal, 12, UiKit.brand(ctx), true);
+            String attLabel = missedVal.isEmpty() ? "Davomat" : "Davomat (" + missedVal + " qoldi)";
+            TextView btnAtt = UiKit.text(ctx, attLabel, 12, UiKit.brand(ctx), true);
             btnAtt.setGravity(Gravity.CENTER);
-            btnAtt.setPadding(UiKit.dp(ctx, 12), dpSafe(ctx, 8), UiKit.dp(ctx, 12), dpSafe(ctx, 8));
+            btnAtt.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 9), UiKit.dp(ctx, 10), UiKit.dp(ctx, 9));
             btnAtt.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.brandSoft(ctx), 0, 0, 12)));
             btnAtt.setOnClickListener(v -> opener.open(attUrl));
-            LinearLayout.LayoutParams blp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            blp1.rightMargin = UiKit.dp(ctx, 8);
-            actions.addView(btnAtt, blp1);
+            LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            b1.rightMargin = UiKit.dp(ctx, 8);
+            actions.addView(btnAtt, b1);
 
             TextView btnCal = UiKit.text(ctx, "Kalendar", 12, UiKit.ink(ctx), true);
             btnCal.setGravity(Gravity.CENTER);
-            btnCal.setPadding(UiKit.dp(ctx, 12), dpSafe(ctx, 8), UiKit.dp(ctx, 12), dpSafe(ctx, 8));
+            btnCal.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 9), UiKit.dp(ctx, 10), UiKit.dp(ctx, 9));
             btnCal.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.surface2(ctx), UiKit.line(ctx), 1, 12)));
             btnCal.setOnClickListener(v -> opener.open(courseUrl));
             actions.addView(btnCal, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -133,6 +147,4 @@ public final class CoursesRenderer {
             root.addView(c, UiKit.vParams(UiKit.dp(ctx, 12)));
         }
     }
-
-    private static int dpSafe(Context ctx, int v) { return UiKit.dp(ctx, v); }
 }
