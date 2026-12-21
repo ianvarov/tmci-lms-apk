@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "tmci_lms_prefs";
     private static final String KEY_CACHE_HTML = "cached_dashboard_html";
+    private static final String KEY_CACHE_COURSES = "cached_courses_html";
+    private static final String COURSES_URL = "https://lms.tmci.uz/student/my-courses";
     private static final String KEY_OTA_CSS = "ota_css";
 
     private SharedPreferences prefs;
@@ -174,7 +176,7 @@ public class MainActivity extends Activity {
 
         dock.addView(dockTab("▤", "Fanlar", false, v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            openPortal("https://lms.tmci.uz/student/my-courses", false);
+            showNativeCoursesTab();
         }), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
 
         dock.addView(dockTab("↗", "Baholar", false, v -> {
@@ -791,5 +793,59 @@ public class MainActivity extends Activity {
             fetchDashboardAsync();
         }
         super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    private void showNativeCoursesTab() {
+        String cached = prefs.getString(KEY_CACHE_COURSES, "");
+        if (!cached.isEmpty()) {
+            CoursesRenderer.render(this, contentList, cached, dark,
+                    url -> openPortal(url, false), this::fetchCoursesAsync);
+        } else {
+            renderEmptyLoading();
+        }
+        fetchCoursesAsync();
+    }
+
+    private void fetchCoursesAsync() {
+        loadingBar.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            String cookies = CookieManager.getInstance().getCookie(BASE_URL);
+            if (cookies == null || cookies.isEmpty()) {
+                handler.post(() -> {
+                    loadingBar.setVisibility(View.GONE);
+                    openPortal(COURSES_URL, false);
+                });
+                return;
+            }
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(COURSES_URL).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(10000);
+                conn.setRequestProperty("Cookie", cookies);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) TMCI-Native/3.1");
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), "UTF-8"));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line).append('\n');
+                    br.close();
+                    String html = sb.toString();
+                    prefs.edit().putString(KEY_CACHE_COURSES, html).apply();
+                    handler.post(() -> {
+                        loadingBar.setVisibility(View.GONE);
+                        CoursesRenderer.render(this, contentList, html, dark,
+                                url -> openPortal(url, false), this::fetchCoursesAsync);
+                    });
+                } else {
+                    handler.post(() -> loadingBar.setVisibility(View.GONE));
+                }
+            } catch (Exception e) {
+                handler.post(() -> loadingBar.setVisibility(View.GONE));
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
     }
 }
