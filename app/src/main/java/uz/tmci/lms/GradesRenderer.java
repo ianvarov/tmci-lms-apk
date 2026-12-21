@@ -1,7 +1,9 @@
 package uz.tmci.lms;
 
 import android.content.Context;
+import android.graphics.Color;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.jsoup.Jsoup;
@@ -14,7 +16,7 @@ import java.util.regex.Pattern;
 
 public final class GradesRenderer {
     public interface UrlOpener { void open(String url); }
-    private static final Pattern SCORE_PAT = Pattern.compile("(Yakuniy|JN|ON)\\s*\\([^)]*\\)\\s*-\\s*(\\d+)");
+    private static final Pattern SCORE = Pattern.compile("(Yakuniy|JN|ON)\\s*\\([^)]*\\)\\s*-\\s*(\\d+)");
 
     private GradesRenderer() {}
 
@@ -23,7 +25,7 @@ public final class GradesRenderer {
         Document doc = Jsoup.parse(html, "https://lms.tmci.uz/");
         Elements sections = doc.select("section.sp-card");
 
-        int totalCount = 0, c5 = 0, c4 = 0, c3 = 0, cR = 0;
+        int total = 0, c5 = 0, c4 = 0, c3 = 0, cR = 0;
         double sum = 0;
         for (Element sec : sections) {
             for (Element tr : sec.select("tbody tr")) {
@@ -31,60 +33,66 @@ public final class GradesRenderer {
                 Elements tds = tr.select("td");
                 if (tds.size() < 5) continue;
                 String g = tds.get(4).text().trim().toUpperCase(Locale.US);
-                if (g.equals("5")) { c5++; sum += 5; totalCount++; }
-                else if (g.equals("4")) { c4++; sum += 4; totalCount++; }
-                else if (g.equals("3")) { c3++; sum += 3; totalCount++; }
-                else if (g.startsWith("R")) { cR++; }
+                if (g.equals("5")) { c5++; sum += 5; total++; }
+                else if (g.equals("4")) { c4++; sum += 4; total++; }
+                else if (g.equals("3")) { c3++; sum += 3; total++; }
+                else if (g.startsWith("R")) cR++;
             }
         }
 
-        String avgStr = totalCount > 0 ? String.format(Locale.US, "%.2f", sum / totalCount) : "—";
-        root.addView(UiKit.header(ctx, "Mening baholarim", "O'rtacha baho: " + avgStr, onRefresh));
+        root.addView(UiKit.header(ctx, "Baholar", "Akademik natijalar", onRefresh));
 
-        if (totalCount > 0 || cR > 0) {
-            LinearLayout strip = new LinearLayout(ctx);
-            strip.setOrientation(LinearLayout.HORIZONTAL);
-            strip.addView(statChip(ctx, "A'lo (5)", String.valueOf(c5), UiKit.okFg(ctx), UiKit.okBg(ctx)), chipLp(ctx, 8));
-            strip.addView(statChip(ctx, "Yaxshi (4)", String.valueOf(c4), UiKit.infoFg(ctx), UiKit.infoBg(ctx)), chipLp(ctx, 8));
-            strip.addView(statChip(ctx, "Qoniq. (3)", String.valueOf(c3), UiKit.warnFg(ctx), UiKit.warnBg(ctx)), chipLp(ctx, 8));
-            strip.addView(statChip(ctx, "Retake", String.valueOf(cR), UiKit.errFg(ctx), UiKit.errBg(ctx)), chipLp(ctx, 0));
-            root.addView(strip, UiKit.vParams(UiKit.dp(ctx, 14)));
-        }
+        // GPA Hero Card with Distribution Bars
+        int maxCount = Math.max(1, c5 + c4 + c3 + cR);
+        String avg = total > 0 ? String.format(Locale.US, "%.2f", sum / total) : "—";
+        LinearLayout hero = new LinearLayout(ctx);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setBackground(UiKit.spotlightBg(ctx, 24));
+        hero.setPadding(UiKit.dp(ctx, 20), UiKit.dp(ctx, 18), UiKit.dp(ctx, 18), UiKit.dp(ctx, 18));
 
-        if (sections.isEmpty()) {
-            root.addView(UiKit.emptyState(ctx, "Baholar topilmadi", "Yangilab ko'ring yoki portaldan oching.",
-                    "Portalda ochish", () -> opener.open("https://lms.tmci.uz/student/grades")));
-            return;
-        }
+        LinearLayout gpaCol = new LinearLayout(ctx);
+        gpaCol.setOrientation(LinearLayout.VERTICAL);
+        gpaCol.addView(UiKit.text(ctx, "O'RTACHA GPA", 10, Color.parseColor("#FECDD3"), true));
+        gpaCol.addView(UiKit.text(ctx, avg, 34, Color.WHITE, true));
+        gpaCol.addView(UiKit.text(ctx, total + " ta fan", 11.5f, Color.parseColor("#FFE4E6"), false));
+        hero.addView(gpaCol, new LinearLayout.LayoutParams(UiKit.dp(ctx, 118), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout bars = new LinearLayout(ctx);
+        bars.setOrientation(LinearLayout.VERTICAL);
+        bars.addView(distRow(ctx, "5", c5, maxCount, UiKit.okFg(ctx)));
+        bars.addView(distRow(ctx, "4", c4, maxCount, UiKit.infoFg(ctx)));
+        bars.addView(distRow(ctx, "3", c3, maxCount, UiKit.warnFg(ctx)));
+        bars.addView(distRow(ctx, "R", cR, maxCount, UiKit.errFg(ctx)));
+        hero.addView(bars, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(hero, UiKit.vParams(UiKit.dp(ctx, 16)));
 
         for (Element sec : sections) {
             String year = sec.select("h2").text().trim();
             Elements rows = sec.select("tbody tr");
             if (rows.isEmpty()) continue;
-
             if (!year.isEmpty()) {
-                TextView yh = UiKit.text(ctx, year, 13, UiKit.brand(ctx), true);
-                yh.setPadding(UiKit.dp(ctx, 4), UiKit.dp(ctx, 4), 0, UiKit.dp(ctx, 8));
+                TextView yh = UiKit.text(ctx, year, 11.5f, UiKit.brand(ctx), true);
+                yh.setLetterSpacing(0.06f);
+                yh.setPadding(UiKit.dp(ctx, 2), UiKit.dp(ctx, 2), 0, UiKit.dp(ctx, 8));
                 root.addView(yh);
             }
-
             LinearLayout card = UiKit.card(ctx, 14, 6);
             int added = 0;
             for (Element tr : rows) {
                 Element span = tr.selectFirst("td[colspan]");
                 if (span != null) {
                     if (added > 0) card.addView(UiKit.divider(ctx));
-                    TextView sem = UiKit.text(ctx, span.text().trim(), 12, UiKit.muted(ctx), true);
+                    TextView sem = UiKit.text(ctx, span.text().trim(), 11.5f, UiKit.muted(ctx), true);
                     sem.setPadding(0, UiKit.dp(ctx, 10), 0, UiKit.dp(ctx, 4));
                     card.addView(sem);
                     continue;
                 }
                 Elements tds = tr.select("td");
                 if (tds.size() < 5) continue;
-
                 String subj = tds.get(0).text().trim();
-                String rawBreak = tds.get(1).text().trim();
-                String total = tds.get(3).text().trim();
+                String raw = tds.get(1).text().trim();
+                String tot = tds.get(3).text().trim();
                 String grade = tds.get(4).text().trim();
 
                 if (added > 0) card.addView(UiKit.divider(ctx));
@@ -99,53 +107,42 @@ public final class GradesRenderer {
                 sv.setMaxLines(2);
                 left.addView(sv);
 
-                // Clean mini score pills
                 LinearLayout pills = new LinearLayout(ctx);
                 pills.setOrientation(LinearLayout.HORIZONTAL);
                 pills.setPadding(0, UiKit.dp(ctx, 6), 0, 0);
-                Matcher m = SCORE_PAT.matcher(rawBreak);
-                int pillCount = 0;
-                while (m.find() && pillCount < 3) {
+                Matcher m = SCORE.matcher(raw);
+                int cnt = 0;
+                while (m.find() && cnt < 3) {
                     String k = m.group(1).equals("Yakuniy") ? "YN" : m.group(1);
-                    String v = m.group(2);
-                    TextView mp = UiKit.badge(ctx, k + " " + v, UiKit.muted(ctx), UiKit.surface2(ctx));
-                    mp.setPadding(UiKit.dp(ctx, 8), UiKit.dp(ctx, 3), UiKit.dp(ctx, 8), UiKit.dp(ctx, 3));
-                    mp.setTextSize(10.5f);
+                    TextView mp = UiKit.badge(ctx, k + " " + m.group(2), UiKit.muted(ctx), UiKit.surface2(ctx));
+                    mp.setPadding(UiKit.dp(ctx, 7), UiKit.dp(ctx, 3), UiKit.dp(ctx, 7), UiKit.dp(ctx, 3));
+                    mp.setTextSize(10);
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                     lp.rightMargin = UiKit.dp(ctx, 5);
                     pills.addView(mp, lp);
-                    pillCount++;
+                    cnt++;
                 }
-                if (!total.isEmpty()) {
-                    TextView tp = UiKit.badge(ctx, total + " ball", UiKit.brand(ctx), UiKit.brandSoft(ctx));
-                    tp.setPadding(UiKit.dp(ctx, 8), UiKit.dp(ctx, 3), UiKit.dp(ctx, 8), UiKit.dp(ctx, 3));
-                    tp.setTextSize(10.5f);
+                if (!tot.isEmpty()) {
+                    TextView tp = UiKit.badge(ctx, tot + " ball", UiKit.brand(ctx), UiKit.brandSoft(ctx));
+                    tp.setPadding(UiKit.dp(ctx, 7), UiKit.dp(ctx, 3), UiKit.dp(ctx, 7), UiKit.dp(ctx, 3));
+                    tp.setTextSize(10);
                     pills.addView(tp);
                 }
                 if (pills.getChildCount() > 0) left.addView(pills);
-
                 r.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
                 String gu = grade.toUpperCase(Locale.US);
-                int fg = gu.equals("5") ? UiKit.okFg(ctx)
-                        : gu.equals("4") ? UiKit.infoFg(ctx)
-                        : gu.equals("3") ? UiKit.warnFg(ctx)
-                        : UiKit.errFg(ctx);
-                int bg = gu.equals("5") ? UiKit.okBg(ctx)
-                        : gu.equals("4") ? UiKit.infoBg(ctx)
-                        : gu.equals("3") ? UiKit.warnBg(ctx)
-                        : UiKit.errBg(ctx);
-
-                TextView gBadge = UiKit.badge(ctx, grade.isEmpty() ? "—" : grade, fg, bg);
-                gBadge.setTextSize(15);
-                gBadge.setMinWidth(UiKit.dp(ctx, 42));
-                gBadge.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 7), UiKit.dp(ctx, 10), UiKit.dp(ctx, 7));
+                int fg = gu.equals("5") ? UiKit.okFg(ctx) : gu.equals("4") ? UiKit.infoFg(ctx) : gu.equals("3") ? UiKit.warnFg(ctx) : UiKit.errFg(ctx);
+                int bg = gu.equals("5") ? UiKit.okBg(ctx) : gu.equals("4") ? UiKit.infoBg(ctx) : gu.equals("3") ? UiKit.warnBg(ctx) : UiKit.errBg(ctx);
+                TextView gb = UiKit.badge(ctx, grade.isEmpty() ? "—" : grade, fg, bg);
+                gb.setTextSize(15);
+                gb.setMinWidth(UiKit.dp(ctx, 40));
+                gb.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 8), UiKit.dp(ctx, 10), UiKit.dp(ctx, 8));
                 LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 glp.leftMargin = UiKit.dp(ctx, 10);
-                r.addView(gBadge, glp);
-
+                r.addView(gb, glp);
                 card.addView(r);
                 added++;
             }
@@ -153,23 +150,22 @@ public final class GradesRenderer {
         }
     }
 
-    private static LinearLayout statChip(Context ctx, String label, String value, int fg, int bg) {
-        LinearLayout b = new LinearLayout(ctx);
-        b.setOrientation(LinearLayout.VERTICAL);
-        b.setGravity(Gravity.CENTER);
-        b.setBackground(UiKit.round(ctx, bg, 0, 0, 16));
-        b.setPadding(UiKit.dp(ctx, 8), UiKit.dp(ctx, 10), UiKit.dp(ctx, 8), UiKit.dp(ctx, 10));
-        b.addView(UiKit.text(ctx, value, 19, fg, true));
-        TextView l = UiKit.text(ctx, label, 10, fg, true);
-        l.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
-        l.setMaxLines(1);
-        b.addView(l);
-        return b;
-    }
-
-    private static LinearLayout.LayoutParams chipLp(Context ctx, int rightDp) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        lp.rightMargin = UiKit.dp(ctx, rightDp);
-        return lp;
+    private static LinearLayout distRow(Context ctx, String lbl, int count, int max, int color) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, UiKit.dp(ctx, 3), 0, UiKit.dp(ctx, 3));
+        TextView l = UiKit.text(ctx, lbl, 11, Color.WHITE, true);
+        l.setMinWidth(UiKit.dp(ctx, 16));
+        row.addView(l);
+        View pb = UiKit.progressBar(ctx, Math.round(count * 100f / max), color);
+        LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(0, UiKit.dp(ctx, 6), 1f);
+        pblp.leftMargin = UiKit.dp(ctx, 6);
+        pblp.rightMargin = UiKit.dp(ctx, 8);
+        row.addView(pb, pblp);
+        TextView c = UiKit.text(ctx, String.valueOf(count), 11, Color.parseColor("#FFE4E6"), true);
+        c.setMinWidth(UiKit.dp(ctx, 18));
+        row.addView(c);
+        return row;
     }
 }

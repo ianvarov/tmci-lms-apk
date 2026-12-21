@@ -18,44 +18,40 @@ public final class InfoRenderer {
     public static void render(Context ctx, LinearLayout root, String html, Runnable onRefresh, UrlOpener opener) {
         root.removeAllViews();
         Document doc = Jsoup.parse(html, "https://lms.tmci.uz/");
-        root.addView(UiKit.header(ctx, "Maʼlumot", "Talaba profili va kontrakt", onRefresh));
+        root.addView(UiKit.header(ctx, "Profil", "Talaba ID va kontrakt", onRefresh));
 
         Element heroName = doc.selectFirst("main#sp-main h1");
-        LinearLayout hero = new LinearLayout(ctx);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setBackground(UiKit.heroBg(ctx, 22));
-        hero.setElevation(UiKit.dp(ctx, 4));
-        hero.setPadding(UiKit.dp(ctx, 20), UiKit.dp(ctx, 20), UiKit.dp(ctx, 20), UiKit.dp(ctx, 20));
-        hero.addView(UiKit.text(ctx, "TMCI TALABA PROFILI", 11, Color.parseColor("#FECDD3"), true));
-        TextView hn = UiKit.text(ctx, heroName != null ? heroName.text().trim() : "Shaxsiy ma'lumotlar", 20, Color.WHITE, true);
-        hn.setPadding(0, UiKit.dp(ctx, 6), 0, 0);
-        hero.addView(hn);
-        root.addView(hero, UiKit.vParams(UiKit.dp(ctx, 14)));
+        LinearLayout idCard = new LinearLayout(ctx);
+        idCard.setOrientation(LinearLayout.VERTICAL);
+        idCard.setBackground(UiKit.idCardBg(ctx, 24));
+        idCard.setPadding(UiKit.dp(ctx, 22), UiKit.dp(ctx, 22), UiKit.dp(ctx, 22), UiKit.dp(ctx, 22));
+        idCard.addView(UiKit.text(ctx, "DIGITAL STUDENT ID  ·  TMCI", 10.5f, UiKit.brand(ctx), true));
+        TextView hn = UiKit.text(ctx, heroName != null ? heroName.text().trim() : "TMCI Student", 22, Color.WHITE, true);
+        hn.setPadding(0, UiKit.dp(ctx, 10), 0, UiKit.dp(ctx, 4));
+        idCard.addView(hn);
+        idCard.addView(UiKit.text(ctx, "Tashkent Metropolitan College / Institute", 12, UiKit.muted(ctx), false));
+        root.addView(idCard, UiKit.vParams(UiKit.dp(ctx, 16)));
 
-        Elements sections = doc.select("main#sp-main section.sp-card");
-        for (Element sec : sections) {
+        for (Element sec : doc.select("main#sp-main section.sp-card")) {
             String h = sec.select("h2").text().trim();
             Elements pairs = sec.select("dl > div");
             if (pairs.isEmpty()) continue;
-
-            LinearLayout card = UiKit.card(ctx, 16, 14);
+            LinearLayout card = UiKit.card(ctx, 16, 12);
             if (!h.isEmpty()) {
-                TextView title = UiKit.text(ctx, h, 14, UiKit.brand(ctx), true);
-                title.setPadding(0, 0, 0, UiKit.dp(ctx, 8));
+                TextView title = UiKit.text(ctx, h.toUpperCase(), 11, UiKit.brand(ctx), true);
+                title.setLetterSpacing(0.06f);
+                title.setPadding(0, 0, 0, UiKit.dp(ctx, 6));
                 card.addView(title);
             }
-
             for (int i = 0; i < pairs.size(); i++) {
                 Element p = pairs.get(i);
                 String k = p.select("dt").text().trim();
                 String v = p.select("dd").text().trim();
-                if (k.isEmpty() && v.isEmpty()) continue;
-
                 LinearLayout row = new LinearLayout(ctx);
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(0, UiKit.dp(ctx, 9), 0, UiKit.dp(ctx, 9));
                 row.addView(UiKit.text(ctx, k, 11, UiKit.muted(ctx), false));
-                TextView vv = UiKit.text(ctx, v.isEmpty() ? "—" : v, 14, UiKit.ink(ctx), true);
+                TextView vv = UiKit.text(ctx, v.isEmpty() ? "—" : v, 14.5f, UiKit.ink(ctx), true);
                 vv.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
                 row.addView(vv);
                 card.addView(row);
@@ -64,11 +60,10 @@ public final class InfoRenderer {
             root.addView(card, UiKit.vParams(UiKit.dp(ctx, 14)));
         }
 
-        Element payLink = doc.selectFirst("a[href*=payment-history]");
-        String payUrl = payLink != null ? payLink.absUrl("href") : "https://lms.tmci.uz/student/info/payment-history";
-        TextView btn = UiKit.primaryButton(ctx, "To‘lovlar tarixini ko‘rish", () -> opener.open(payUrl));
-        LinearLayout.LayoutParams lp = UiKit.vParams(UiKit.dp(ctx, 12));
+        Element pay = doc.selectFirst("a[href*=payment-history]");
+        String payUrl = pay != null ? pay.absUrl("href") : "https://lms.tmci.uz/student/info/payment-history";
+        TextView btn = UiKit.primaryButton(ctx, "To‘lovlar tarixi", () -> opener.open(payUrl));
         btn.setGravity(Gravity.CENTER);
-        root.addView(btn, lp);
+        root.addView(btn, UiKit.vParams(UiKit.dp(ctx, 12)));
     }
 }

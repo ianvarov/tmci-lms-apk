@@ -23,8 +23,8 @@ import java.util.Map;
 
 public final class ScheduleRenderer {
     public interface UrlOpener { void open(String url); }
-    private static int currentFilter = 2; // default: Barchasi (bo'sh chiqmasligi uchun)
-    private static final String[] MONTHS = {"Yanvar","Fevral","Mart","Aprel","May","Iyun","Iyul","Avgust","Sentyabr","Oktyabr","Noyabr","Dekabr"};
+    private static int filter = 2;
+    private static final String[] MONTHS = {"Yan","Fev","Mar","Apr","May","Iyun","Iyul","Avg","Sen","Okt","Noy","Dek"};
     private static final String[] DAYS = {"Yakshanba","Dushanba","Seshanba","Chorshanba","Payshanba","Juma","Shanba"};
 
     private ScheduleRenderer() {}
@@ -33,7 +33,6 @@ public final class ScheduleRenderer {
         root.removeAllViews();
         Document doc = Jsoup.parse(html, "https://lms.tmci.uz/");
         Element script = doc.selectFirst("script#sp-schedule-data");
-
         List<JSONObject> events = new ArrayList<>();
         String defaultDate = "";
         if (script != null) {
@@ -49,144 +48,143 @@ public final class ScheduleRenderer {
                 }
             } catch (Exception ignored) {}
         }
-
         Collections.sort(events, (a, b) -> a.optString("start").compareTo(b.optString("start")));
-        root.addView(UiKit.header(ctx, "Dars jadvali",
-                events.isEmpty() ? "Ma'lumot yuklanmadi" : events.size() + " ta dars", onRefresh));
+        root.addView(UiKit.header(ctx, "Jadval", events.size() + " ta dars", onRefresh));
 
         LinearLayout chips = new LinearLayout(ctx);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         String[] labels = {"Bugun", "Hafta", "Barchasi"};
-        for (int i = 0; i < labels.length; i++) {
+        for (int i = 0; i < 3; i++) {
             final int idx = i;
-            boolean active = (idx == currentFilter);
-            TextView chip = UiKit.text(ctx, labels[i], 13, active ? Color.WHITE : UiKit.ink(ctx), true);
-            chip.setGravity(Gravity.CENTER);
-            chip.setPadding(UiKit.dp(ctx, 16), UiKit.dp(ctx, 9), UiKit.dp(ctx, 16), UiKit.dp(ctx, 9));
-            chip.setBackground(UiKit.ripple(ctx, active
-                    ? UiKit.heroBg(ctx, 99)
+            boolean active = (idx == filter);
+            TextView ch = UiKit.text(ctx, labels[i], 12.5f, active ? Color.WHITE : UiKit.muted(ctx), true);
+            ch.setPadding(UiKit.dp(ctx, 16), UiKit.dp(ctx, 9), UiKit.dp(ctx, 16), UiKit.dp(ctx, 9));
+            ch.setBackground(UiKit.ripple(ctx, active
+                    ? UiKit.spotlightBg(ctx, 99)
                     : UiKit.round(ctx, UiKit.surface(ctx), UiKit.line(ctx), 1, 99)));
-            chip.setOnClickListener(v -> {
-                currentFilter = idx;
-                render(ctx, root, html, onRefresh, opener);
-            });
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+            ch.setOnClickListener(v -> { filter = idx; render(ctx, root, html, onRefresh, opener); });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            clp.rightMargin = UiKit.dp(ctx, 8);
-            chips.addView(chip, clp);
+            lp.rightMargin = UiKit.dp(ctx, 8);
+            chips.addView(ch, lp);
         }
-        root.addView(chips, UiKit.vParams(UiKit.dp(ctx, 14)));
+        root.addView(chips, UiKit.vParams(UiKit.dp(ctx, 16)));
 
-        SimpleDateFormat isoDay = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        SimpleDateFormat iso = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         Calendar cal = Calendar.getInstance();
-        String todayStr = defaultDate.length() >= 10 ? defaultDate.substring(0, 10) : isoDay.format(cal.getTime());
+        String today = defaultDate.length() >= 10 ? defaultDate.substring(0, 10) : iso.format(cal.getTime());
         cal.add(Calendar.DAY_OF_YEAR, 7);
-        String weekEnd = isoDay.format(cal.getTime());
+        String weekEnd = iso.format(cal.getTime());
 
-        Map<String, List<JSONObject>> grouped = new LinkedHashMap<>();
+        Map<String, List<JSONObject>> map = new LinkedHashMap<>();
         for (JSONObject e : events) {
-            String start = e.optString("start", "");
-            if (start.length() < 10) continue;
-            String day = start.substring(0, 10);
-            if (currentFilter == 0 && !day.equals(todayStr)) continue;
-            if (currentFilter == 1 && (day.compareTo(todayStr) < 0 || day.compareTo(weekEnd) > 0)) continue;
-            grouped.computeIfAbsent(day, k -> new ArrayList<>()).add(e);
+            String s = e.optString("start", "");
+            if (s.length() < 10) continue;
+            String d = s.substring(0, 10);
+            if (filter == 0 && !d.equals(today)) continue;
+            if (filter == 1 && (d.compareTo(today) < 0 || d.compareTo(weekEnd) > 0)) continue;
+            map.computeIfAbsent(d, k -> new ArrayList<>()).add(e);
         }
 
-        if (grouped.isEmpty()) {
-            root.addView(UiKit.emptyState(ctx, "Bu oraliqda dars yo'q", "Boshqa filtrni tanlab ko'ring.",
-                    "Barchasini ko'rish", () -> { currentFilter = 2; render(ctx, root, html, onRefresh, opener); }));
+        if (map.isEmpty()) {
+            root.addView(UiKit.emptyState(ctx, "Bu oraliqda dars yo'q", "Barchasi filtrini tanlang.",
+                    "Barchasini ko'rish", () -> { filter = 2; render(ctx, root, html, onRefresh, opener); }));
             return;
         }
 
-        for (Map.Entry<String, List<JSONObject>> entry : grouped.entrySet()) {
-            String pretty = formatUzDate(entry.getKey());
-            if (entry.getKey().equals(todayStr)) pretty = "Bugun · " + pretty;
-            TextView dh = UiKit.text(ctx, pretty, 13, UiKit.brand(ctx), true);
-            dh.setPadding(UiKit.dp(ctx, 4), UiKit.dp(ctx, 4), 0, UiKit.dp(ctx, 8));
+        for (Map.Entry<String, List<JSONObject>> entry : map.entrySet()) {
+            String title = fmtDate(entry.getKey());
+            if (entry.getKey().equals(today)) title = "BUGUN · " + title.toUpperCase(Locale.US);
+            TextView dh = UiKit.text(ctx, title, 11.5f, UiKit.brand(ctx), true);
+            dh.setLetterSpacing(0.06f);
+            dh.setPadding(UiKit.dp(ctx, 2), UiKit.dp(ctx, 4), 0, UiKit.dp(ctx, 10));
             root.addView(dh);
 
-            LinearLayout dayCard = UiKit.card(ctx, 14, 4);
             List<JSONObject> list = entry.getValue();
             for (int i = 0; i < list.size(); i++) {
                 JSONObject e = list.get(i);
-                String subject = e.optString("subject", "Fan");
+                String subj = e.optString("subject", "Fan");
                 String type = e.optString("type", "");
-                String sTime = extractTime(e.optString("start", ""));
-                String eTime = extractTime(e.optString("end", ""));
+                String st = timeOf(e.optString("start", ""));
+                String et = timeOf(e.optString("end", ""));
                 boolean cancelled = e.optBoolean("cancelled", false);
                 JSONObject ci = e.optJSONObject("check_in");
-                boolean checked = ci != null && ci.optBoolean("ok", false);
-                int barColor = cancelled ? UiKit.errFg(ctx) : safeColor(e.optString("color", ""), UiKit.brand(ctx));
+                boolean ok = ci != null && ci.optBoolean("ok", false);
+                int dotColor = cancelled ? UiKit.errFg(ctx) : (ok ? UiKit.okFg(ctx) : UiKit.brand(ctx));
 
                 LinearLayout row = new LinearLayout(ctx);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(0, UiKit.dp(ctx, 12), 0, UiKit.dp(ctx, 12));
-                row.setOnClickListener(v -> opener.open("https://lms.tmci.uz/student/schedule"));
 
-                LinearLayout timeCol = new LinearLayout(ctx);
-                timeCol.setOrientation(LinearLayout.VERTICAL);
-                timeCol.setGravity(Gravity.END);
-                timeCol.addView(UiKit.text(ctx, sTime, 13, UiKit.ink(ctx), true));
-                timeCol.addView(UiKit.text(ctx, eTime, 11, UiKit.muted(ctx), false));
-                row.addView(timeCol, new LinearLayout.LayoutParams(UiKit.dp(ctx, 48), LinearLayout.LayoutParams.WRAP_CONTENT));
+                // Timeline column
+                LinearLayout rail = new LinearLayout(ctx);
+                rail.setOrientation(LinearLayout.VERTICAL);
+                rail.setGravity(Gravity.CENTER_HORIZONTAL);
+                View topL = new View(ctx);
+                topL.setBackgroundColor(i == 0 ? Color.TRANSPARENT : UiKit.line(ctx));
+                rail.addView(topL, new LinearLayout.LayoutParams(UiKit.dp(ctx, 2), UiKit.dp(ctx, 22)));
+                View dot = new View(ctx);
+                dot.setBackground(UiKit.round(ctx, dotColor, 0, 0, 99));
+                rail.addView(dot, new LinearLayout.LayoutParams(UiKit.dp(ctx, 10), UiKit.dp(ctx, 10)));
+                View botL = new View(ctx);
+                botL.setBackgroundColor(i == list.size() - 1 ? Color.TRANSPARENT : UiKit.line(ctx));
+                rail.addView(botL, new LinearLayout.LayoutParams(UiKit.dp(ctx, 2), UiKit.dp(ctx, 28)));
+                row.addView(rail, new LinearLayout.LayoutParams(UiKit.dp(ctx, 24), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-                View bar = new View(ctx);
-                bar.setBackground(UiKit.round(ctx, barColor, 0, 0, 99));
-                LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(UiKit.dp(ctx, 4), UiKit.dp(ctx, 34));
-                blp.leftMargin = UiKit.dp(ctx, 12);
-                blp.rightMargin = UiKit.dp(ctx, 12);
-                row.addView(bar, blp);
+                LinearLayout card = UiKit.card(ctx, 14, 12);
+                card.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.surface(ctx), UiKit.line(ctx), 1, 18)));
+                card.setOnClickListener(v -> opener.open("https://lms.tmci.uz/student/schedule"));
 
-                LinearLayout mid = new LinearLayout(ctx);
-                mid.setOrientation(LinearLayout.VERTICAL);
-                TextView st = UiKit.text(ctx, subject, 14, UiKit.ink(ctx), true);
-                st.setMaxLines(2);
-                mid.addView(st);
+                LinearLayout inner = new LinearLayout(ctx);
+                inner.setOrientation(LinearLayout.HORIZONTAL);
+                inner.setGravity(Gravity.CENTER_VERTICAL);
+
+                LinearLayout info = new LinearLayout(ctx);
+                info.setOrientation(LinearLayout.VERTICAL);
+                info.addView(UiKit.text(ctx, st + " – " + et, 11.5f, UiKit.brand(ctx), true));
+                TextView sTv = UiKit.text(ctx, subj, 14.5f, UiKit.ink(ctx), true);
+                sTv.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
+                sTv.setMaxLines(2);
+                info.addView(sTv);
                 if (!type.isEmpty()) {
-                    TextView tvType = UiKit.text(ctx, type, 11.5f, UiKit.muted(ctx), false);
-                    tvType.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
-                    mid.addView(tvType);
+                    info.addView(UiKit.text(ctx, type, 11.5f, UiKit.muted(ctx), false));
                 }
-                row.addView(mid, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                inner.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-                if (cancelled) {
-                    row.addView(UiKit.badge(ctx, "Bekor", UiKit.errFg(ctx), UiKit.errBg(ctx)));
-                } else if (checked) {
-                    TextView ok = UiKit.text(ctx, "✓", 14, UiKit.okFg(ctx), true);
-                    ok.setGravity(Gravity.CENTER);
-                    ok.setBackground(UiKit.round(ctx, UiKit.okBg(ctx), 0, 0, 99));
-                    row.addView(ok, new LinearLayout.LayoutParams(UiKit.dp(ctx, 28), UiKit.dp(ctx, 28)));
+                if (cancelled) inner.addView(UiKit.badge(ctx, "Bekor", UiKit.errFg(ctx), UiKit.errBg(ctx)));
+                else if (ok) {
+                    TextView ck = UiKit.text(ctx, "✓", 13, UiKit.okFg(ctx), true);
+                    ck.setGravity(Gravity.CENTER);
+                    ck.setBackground(UiKit.round(ctx, UiKit.okBg(ctx), 0, 0, 99));
+                    inner.addView(ck, new LinearLayout.LayoutParams(UiKit.dp(ctx, 26), UiKit.dp(ctx, 26)));
                 }
+                card.addView(inner);
 
-                dayCard.addView(row);
-                if (i < list.size() - 1) dayCard.addView(UiKit.divider(ctx));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+                clp.leftMargin = UiKit.dp(ctx, 6);
+                clp.bottomMargin = UiKit.dp(ctx, 8);
+                row.addView(card, clp);
+                root.addView(row);
             }
-            root.addView(dayCard, UiKit.vParams(UiKit.dp(ctx, 12)));
+            View sp = new View(ctx);
+            root.addView(sp, new LinearLayout.LayoutParams(1, UiKit.dp(ctx, 8)));
         }
     }
 
-    private static String formatUzDate(String iso) {
+    private static String fmtDate(String iso) {
         try {
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-            Date d = sdf.parse(iso);
+            Date d = new SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(iso);
             Calendar c = Calendar.getInstance();
             c.setTime(d);
             return c.get(Calendar.DAY_OF_MONTH) + " " + MONTHS[c.get(Calendar.MONTH)] + " · " + DAYS[c.get(Calendar.DAY_OF_WEEK) - 1];
         } catch (Exception e) { return iso; }
     }
 
-    private static String extractTime(String iso) {
+    private static String timeOf(String iso) {
         int t = iso.indexOf('T');
         if (t >= 0 && iso.length() >= t + 6) return iso.substring(t + 1, t + 6);
         int sp = iso.indexOf(' ');
         if (sp >= 0 && iso.length() >= sp + 6) return iso.substring(sp + 1, sp + 6);
-        return iso.length() >= 5 ? iso.substring(0, 5) : "--:--";
-    }
-
-    private static int safeColor(String hex, int fallback) {
-        if (hex == null || !hex.startsWith("#")) return fallback;
-        try { return Color.parseColor(hex); } catch (Exception e) { return fallback; }
+        return "--:--";
     }
 }

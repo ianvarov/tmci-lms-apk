@@ -14,7 +14,7 @@ import java.util.regex.Pattern;
 
 public final class CoursesRenderer {
     public interface UrlOpener { void open(String url); }
-    private static final Pattern LEAD_NUM = Pattern.compile("^(\\d+)\\s*(.*)$");
+    private static final Pattern LEAD_NUM = Pattern.compile("^(\\d+)");
 
     private CoursesRenderer() {}
 
@@ -22,8 +22,7 @@ public final class CoursesRenderer {
         root.removeAllViews();
         Document doc = Jsoup.parse(html, "https://lms.tmci.uz/");
         Elements cards = doc.select("div[data-course-cards] article.sp-card");
-        String subtitle = cards.isEmpty() ? "Joriy semestr fanlari" : cards.size() + " ta faol modul";
-        root.addView(UiKit.header(ctx, "Mening fanlarim", subtitle, onRefresh));
+        root.addView(UiKit.header(ctx, "Fanlar", cards.size() + " ta faol modul", onRefresh));
 
         Elements stats = doc.select("div[data-course-cards] dl > div");
         if (!stats.isEmpty()) {
@@ -33,35 +32,21 @@ public final class CoursesRenderer {
             for (int i = 0; i < max; i++) {
                 Element st = stats.get(i);
                 String lbl = st.select("dt").text().trim();
-                String rawVal = st.select("dd").text().trim();
-                Matcher m = LEAD_NUM.matcher(rawVal);
-                String num = m.matches() ? m.group(1) : rawVal;
-
-                LinearLayout box = UiKit.card(ctx, 10, 14);
-                box.setGravity(Gravity.CENTER);
-                int numColor = (i == 2 && !"0".equals(num)) ? UiKit.errFg(ctx)
-                             : (i == 1 ? UiKit.warnFg(ctx) : UiKit.brand(ctx));
-                TextView numTv = UiKit.text(ctx, num.isEmpty() ? "0" : num, 24, numColor, true);
-                numTv.setGravity(Gravity.CENTER);
-                box.addView(numTv);
-
-                TextView lTv = UiKit.text(ctx, lbl, 11, UiKit.muted(ctx), true);
-                lTv.setGravity(Gravity.CENTER);
-                lTv.setMaxLines(1);
-                lTv.setPadding(0, UiKit.dp(ctx, 3), 0, 0);
-                box.addView(lTv);
-
+                Matcher m = LEAD_NUM.matcher(st.select("dd").text().trim());
+                String num = m.find() ? m.group(1) : "0";
+                LinearLayout b = UiKit.card(ctx, 10, 14);
+                b.setGravity(Gravity.CENTER);
+                int col = i == 0 ? UiKit.brand(ctx) : (i == 1 ? UiKit.warnFg(ctx) : ("0".equals(num) ? UiKit.okFg(ctx) : UiKit.errFg(ctx)));
+                b.addView(UiKit.text(ctx, num, 26, col, true));
+                TextView l = UiKit.text(ctx, lbl, 10.5f, UiKit.muted(ctx), true);
+                l.setMaxLines(1);
+                l.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
+                b.addView(l);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
                 if (i < max - 1) lp.rightMargin = UiKit.dp(ctx, 8);
-                strip.addView(box, lp);
+                strip.addView(b, lp);
             }
             root.addView(strip, UiKit.vParams(UiKit.dp(ctx, 14)));
-        }
-
-        if (cards.isEmpty()) {
-            root.addView(UiKit.emptyState(ctx, "Fanlar topilmadi", "Yangilab ko'ring yoki portaldan oching.",
-                    "Portalda ochish", () -> opener.open("https://lms.tmci.uz/student/my-courses")));
-            return;
         }
 
         for (Element art : cards) {
@@ -70,78 +55,60 @@ public final class CoursesRenderer {
             String courseUrl = link != null ? link.absUrl("href") : "https://lms.tmci.uz/student/my-courses";
             Element attLink = art.selectFirst("a[title=Davomat]");
             String attUrl = attLink != null ? attLink.absUrl("href") : courseUrl;
-            String missedVal = attLink != null ? attLink.select("span.font-semibold").text().trim() : "";
+            String missed = attLink != null ? attLink.select("span.font-semibold").text().trim() : "";
             String progText = art.select("div.mb-1\\.5 span.font-bold").text().trim();
-            if (progText.isEmpty()) progText = missedVal;
             int pct = UiKit.parsePercent(progText);
+            int accent = pct >= 80 ? UiKit.okFg(ctx) : (pct >= 65 ? UiKit.brand(ctx) : UiKit.warnFg(ctx));
 
-            LinearLayout c = UiKit.card(ctx, 16, 15);
-            c.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.surface(ctx), UiKit.line(ctx), 1, 20)));
+            LinearLayout c = UiKit.card(ctx, 16, 16);
+            c.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.surface(ctx), UiKit.line(ctx), 1, 22)));
             c.setOnClickListener(v -> opener.open(courseUrl));
 
             LinearLayout top = new LinearLayout(ctx);
             top.setOrientation(LinearLayout.HORIZONTAL);
             top.setGravity(Gravity.CENTER_VERTICAL);
 
-            int accent = pct >= 80 ? UiKit.okFg(ctx) : (pct >= 65 ? UiKit.brand(ctx) : UiKit.errFg(ctx));
-            int accentBg = pct >= 80 ? UiKit.okBg(ctx) : (pct >= 65 ? UiKit.brandSoft(ctx) : UiKit.errBg(ctx));
+            LinearLayout left = new LinearLayout(ctx);
+            left.setOrientation(LinearLayout.VERTICAL);
+            TextView tvT = UiKit.text(ctx, title, 15.5f, UiKit.ink(ctx), true);
+            tvT.setMaxLines(2);
+            left.addView(tvT);
+            String sub = missed.isEmpty() ? "Faol modul" : missed + " ta qoldirilgan dars";
+            TextView tvS = UiKit.text(ctx, sub, 12, UiKit.muted(ctx), false);
+            tvS.setPadding(0, UiKit.dp(ctx, 3), 0, 0);
+            left.addView(tvS);
+            top.addView(left, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-            View stripe = new View(ctx);
-            stripe.setBackground(UiKit.round(ctx, accent, 0, 0, 99));
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(UiKit.dp(ctx, 4), UiKit.dp(ctx, 36));
-            slp.rightMargin = UiKit.dp(ctx, 12);
-            top.addView(stripe, slp);
-
-            LinearLayout info = new LinearLayout(ctx);
-            info.setOrientation(LinearLayout.VERTICAL);
-            TextView tvTitle = UiKit.text(ctx, title, 15, UiKit.ink(ctx), true);
-            tvTitle.setMaxLines(2);
-            info.addView(tvTitle);
-
-            for (Element m : art.select("p.flex.items-center")) {
-                String mt = m.text().trim();
-                if (!mt.isEmpty() && !mt.equals(title)) {
-                    TextView mv = UiKit.text(ctx, mt, 12, UiKit.muted(ctx), false);
-                    mv.setPadding(0, UiKit.dp(ctx, 2), 0, 0);
-                    mv.setMaxLines(1);
-                    info.addView(mv);
-                    break;
-                }
-            }
-            top.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            if (!progText.isEmpty()) {
-                top.addView(UiKit.badge(ctx, progText, accent, accentBg));
-            }
+            TextView bigPct = UiKit.text(ctx, progText.isEmpty() ? "—" : progText, 22, accent, true);
+            bigPct.setPadding(UiKit.dp(ctx, 10), 0, 0, 0);
+            top.addView(bigPct);
             c.addView(top);
 
-            if (!progText.isEmpty()) {
-                View pb = UiKit.progressBar(ctx, pct, accent);
-                LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(ctx, 7));
-                pblp.topMargin = UiKit.dp(ctx, 12);
-                c.addView(pb, pblp);
-            }
+            View pb = UiKit.progressBar(ctx, pct, accent);
+            LinearLayout.LayoutParams pblp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, UiKit.dp(ctx, 6));
+            pblp.topMargin = UiKit.dp(ctx, 12);
+            c.addView(pb, pblp);
 
             LinearLayout actions = new LinearLayout(ctx);
             actions.setOrientation(LinearLayout.HORIZONTAL);
             actions.setPadding(0, UiKit.dp(ctx, 12), 0, 0);
 
-            String attLabel = missedVal.isEmpty() ? "Davomat" : "Davomat (" + missedVal + " qoldi)";
-            TextView btnAtt = UiKit.text(ctx, attLabel, 12, UiKit.brand(ctx), true);
-            btnAtt.setGravity(Gravity.CENTER);
-            btnAtt.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 9), UiKit.dp(ctx, 10), UiKit.dp(ctx, 9));
-            btnAtt.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.brandSoft(ctx), 0, 0, 12)));
-            btnAtt.setOnClickListener(v -> opener.open(attUrl));
-            LinearLayout.LayoutParams b1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            b1.rightMargin = UiKit.dp(ctx, 8);
-            actions.addView(btnAtt, b1);
+            TextView b1 = UiKit.text(ctx, "Davomat", 12, UiKit.brand(ctx), true);
+            b1.setGravity(Gravity.CENTER);
+            b1.setPadding(0, UiKit.dp(ctx, 9), 0, UiKit.dp(ctx, 9));
+            b1.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.brandSoft(ctx), 0, 0, 12)));
+            b1.setOnClickListener(v -> opener.open(attUrl));
+            LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            lp1.rightMargin = UiKit.dp(ctx, 8);
+            actions.addView(b1, lp1);
 
-            TextView btnCal = UiKit.text(ctx, "Kalendar", 12, UiKit.ink(ctx), true);
-            btnCal.setGravity(Gravity.CENTER);
-            btnCal.setPadding(UiKit.dp(ctx, 10), UiKit.dp(ctx, 9), UiKit.dp(ctx, 10), UiKit.dp(ctx, 9));
-            btnCal.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.surface2(ctx), UiKit.line(ctx), 1, 12)));
-            btnCal.setOnClickListener(v -> opener.open(courseUrl));
-            actions.addView(btnCal, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            TextView b2 = UiKit.text(ctx, "Kalendar", 12, UiKit.ink(ctx), true);
+            b2.setGravity(Gravity.CENTER);
+            b2.setPadding(0, UiKit.dp(ctx, 9), 0, UiKit.dp(ctx, 9));
+            b2.setBackground(UiKit.ripple(ctx, UiKit.round(ctx, UiKit.surface2(ctx), UiKit.line(ctx), 1, 12)));
+            b2.setOnClickListener(v -> opener.open(courseUrl));
+            actions.addView(b2, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
             c.addView(actions);
             root.addView(c, UiKit.vParams(UiKit.dp(ctx, 12)));
