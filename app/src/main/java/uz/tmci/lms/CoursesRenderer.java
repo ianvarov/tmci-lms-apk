@@ -47,7 +47,7 @@ public class CoursesRenderer {
         LinearLayout header = new LinearLayout(ctx);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(ctx, 2), dp(6), dp(2), dp(14));
+        header.setPadding(dp(ctx, 2), dp(ctx, 6), dp(ctx, 2), dp(ctx, 14));
 
         LinearLayout left = new LinearLayout(ctx);
         left.setOrientation(LinearLayout.VERTICAL);

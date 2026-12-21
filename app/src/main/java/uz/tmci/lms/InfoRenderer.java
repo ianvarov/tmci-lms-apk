@@ -41,7 +41,7 @@ public class InfoRenderer {
         LinearLayout header = new LinearLayout(ctx);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(ctx, 2), dp(6), dp(2), dp(14));
+        header.setPadding(dp(ctx, 2), dp(ctx, 6), dp(ctx, 2), dp(ctx, 14));
 
         TextView title = new TextView(ctx);
         title.setText("Ma'lumot");
@@ -64,7 +64,7 @@ public class InfoRenderer {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             onRefresh.run();
         });
-        header.addView(refresh, new LinearLayout.LayoutParams(dp(ctx, 42), dp(42)));
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 42)));
         container.addView(header);
 
         Document doc = Jsoup.parse(html);
@@ -76,7 +76,7 @@ public class InfoRenderer {
 
             LinearLayout card = new LinearLayout(ctx);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setPadding(dp(ctx, 16), dp(16), dp(16), dp(14));
+            card.setPadding(dp(ctx, 16), dp(ctx, 16), dp(ctx, 16), dp(ctx, 14));
             GradientDrawable cBg = new GradientDrawable();
             cBg.setColor(colorCard);
             cBg.setCornerRadius(dp(ctx, 20));

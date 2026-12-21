@@ -50,7 +50,7 @@ public class ScheduleRenderer {
         LinearLayout header = new LinearLayout(ctx);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(ctx, 2), dp(6), dp(2), dp(14));
+        header.setPadding(dp(ctx, 2), dp(ctx, 6), dp(ctx, 2), dp(ctx, 14));
 
         LinearLayout left = new LinearLayout(ctx);
         left.setOrientation(LinearLayout.VERTICAL);
@@ -83,7 +83,7 @@ public class ScheduleRenderer {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             onRefresh.run();
         });
-        header.addView(refresh, new LinearLayout.LayoutParams(dp(ctx, 42), dp(42)));
+        header.addView(refresh, new LinearLayout.LayoutParams(dp(ctx, 42), dp(ctx, 42)));
         container.addView(header);
 
         Document doc = Jsoup.parse(html);
@@ -129,7 +129,7 @@ public class ScheduleRenderer {
                 boolean isToday = date.equals(defaultDate);
                 LinearLayout dayCard = new LinearLayout(ctx);
                 dayCard.setOrientation(LinearLayout.VERTICAL);
-                dayCard.setPadding(dp(ctx, 16), dp(14), dp(16), dp(14));
+                dayCard.setPadding(dp(ctx, 16), dp(ctx, 14), dp(ctx, 16), dp(ctx, 14));
                 GradientDrawable cBg = new GradientDrawable();
                 cBg.setColor(colorCard);
                 cBg.setCornerRadius(dp(ctx, 20));

@@ -38,7 +38,7 @@ jobs:
 
       - name: Accept licenses & build Release APK
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
           gradle assembleRelease --no-daemon
 
       - name: Upload Release APK
