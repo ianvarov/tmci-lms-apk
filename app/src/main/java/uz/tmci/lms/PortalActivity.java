@@ -66,6 +66,7 @@ public class PortalActivity extends Activity {
     private boolean returnOnDashboard = false;
     private boolean dashboardReturned = false;
     private boolean autoLoginAttempted = false;
+    private boolean autoCheckInTriggered = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private class CredBridge {
@@ -244,6 +245,11 @@ public class PortalActivity extends Activity {
                     return;
                 }
                 handleLoginPage(url);
+                if (getIntent().getBooleanExtra("auto_checkin", false) && !autoCheckInTriggered && url != null && url.contains("/my-course/calendar/")) {
+                    autoCheckInTriggered = true;
+                    String ciJs = "(function(){var btns=Array.from(document.querySelectorAll('button,a'));for(var i=0;i<btns.length;i++){var t=(btns[i].innerText||'').toLowerCase();if(t.indexOf('check-in')>=0||t.indexOf('check-out')>=0||t.indexOf('davomat')>=0&&btns[i].tagName==='BUTTON'){btns[i].click();break;}}})();";
+                    webView.evaluateJavascript(ciJs, null);
+                }
             }
         });
 

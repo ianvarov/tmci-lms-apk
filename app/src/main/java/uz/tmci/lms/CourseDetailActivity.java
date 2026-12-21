@@ -155,11 +155,11 @@ public class CourseDetailActivity extends Activity {
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(dp(16), dp(0), dp(16), dp(12));
 
-        LinearLayout checkIn = makeActionPill("Check-in (Yuz)", R.drawable.ic_user, ACCENT, TEXT, v -> openWeb(courseUrl, true));
+        LinearLayout checkIn = makeActionPill("Check-in", R.drawable.ic_user, ACCENT, TEXT, v -> { Intent ci = new Intent(this, PortalActivity.class); ci.putExtra("url", courseUrl); ci.putExtra("force_web", true); ci.putExtra("auto_checkin", true); startActivity(ci); });
         actions.addView(checkIn, weightLp(0, dp(6)));
 
         String attUrl = "https://lms.tmci.uz/student/my-course/attendance/" + subjectId + "-" + semesterId;
-        LinearLayout attendance = makeActionPill("Davomat", R.drawable.ic_check, BG_CARD, TEXT, v -> openWeb(attUrl, true));
+        LinearLayout attendance = makeActionPill(Lang.t(this, "Davomat", "Attendance"), R.drawable.ic_check, BG_CARD, TEXT, v -> openWeb(attUrl, true));
         actions.addView(attendance, weightLp(dp(6), 0));
 
         root.addView(actions);
@@ -284,7 +284,7 @@ public class CourseDetailActivity extends Activity {
             top.setGravity(Gravity.CENTER_VERTICAL);
 
             TextView lbl = new TextView(this);
-            lbl.setText("UMUMIY JARAYON");
+            lbl.setText(Lang.t(this, "UMUMIY JARAYON", "OVERALL PROGRESS"));
             lbl.setTextColor(TEXT_DIM);
             lbl.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             lbl.setTypeface(null, Typeface.BOLD);
@@ -305,9 +305,9 @@ public class CourseDetailActivity extends Activity {
 
             LinearLayout kpis = new LinearLayout(this);
             kpis.setOrientation(LinearLayout.HORIZONTAL);
-            kpis.addView(makeKpiTile("Mavzular", cThemes + "/" + tThemes, BLUE), weightLp(0, dp(4)));
-            kpis.addView(makeKpiTile("Videolar", cVideos + "/" + tVideos, EMERALD), weightLp(dp(4), dp(4)));
-            kpis.addView(makeKpiTile("Testlar", cTests + "/" + tTests, AMBER), weightLp(dp(4), 0));
+            kpis.addView(makeKpiTile(Lang.t(this, "Mavzular", "Topics"), cThemes + "/" + tThemes, BLUE), weightLp(0, dp(4)));
+            kpis.addView(makeKpiTile(Lang.t(this, "Videolar", "Videos"), cVideos + "/" + tVideos, EMERALD), weightLp(dp(4), dp(4)));
+            kpis.addView(makeKpiTile(Lang.t(this, "Testlar", "Tests"), cTests + "/" + tTests, AMBER), weightLp(dp(4), 0));
             hero.addView(kpis, topMarginLp(dp(14)));
 
             LinearLayout.LayoutParams hLp = topMarginLp(0);
@@ -446,9 +446,9 @@ public class CourseDetailActivity extends Activity {
             boolean done = obj.optBoolean("completed", obj.optBoolean("is_completed", false)) || obj.optInt("is_watched", 0) == 1;
 
             String subtitle;
-            if ("video".equals(kind)) subtitle = !ext.isEmpty() ? "Video • " + ext.toUpperCase() : "Ilovada ko'rish";
-            else if ("file".equals(kind)) subtitle = !ext.isEmpty() ? "Hujjat • " + ext.toUpperCase() : "Faylni ochish";
-            else if ("test".equals(kind)) subtitle = done ? "Bajarilgan" : "Testni boshlash";
+            if ("video".equals(kind)) subtitle = !ext.isEmpty() ? "Video • " + ext.toUpperCase() : Lang.t(this, "Ilovada ko'rish", "Watch in app");
+            else if ("file".equals(kind)) subtitle = !ext.isEmpty() ? "Hujjat • " + ext.toUpperCase() : Lang.t(this, "Faylni ochish", "Open file");
+            else if ("test".equals(kind)) subtitle = done ? Lang.t(this, "Bajarilgan", "Completed") : Lang.t(this, "Testni boshlash", "Start test");
             else subtitle = fallback;
 
             int iconRes = R.drawable.ic_file;
@@ -527,7 +527,7 @@ public class CourseDetailActivity extends Activity {
         card.setPadding(dp(14), dp(14), dp(14), dp(12));
 
         TextView head = new TextView(this);
-        head.setText("UMUMIY MATERIALLAR");
+        head.setText(Lang.t(this, "UMUMIY MATERIALLAR", "GENERAL MATERIALS"));
         head.setTextColor(TEXT_DIM);
         head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         head.setTypeface(null, Typeface.BOLD);
@@ -758,9 +758,9 @@ public class CourseDetailActivity extends Activity {
 
     private String translateTab(String key) {
         switch (key) {
-            case "lecture": return "Leksiya";
-            case "practice": return "Amaliyot";
-            case "lab": return "Laboratoriya";
+            case "lecture": return Lang.t(this, "Leksiya", "Lecture");
+            case "practice": return Lang.t(this, "Amaliyot", "Practice");
+            case "lab": return Lang.t(this, "Laboratoriya", "Lab");
             case "tutorial": return "Tutorial";
             default: return key;
         }

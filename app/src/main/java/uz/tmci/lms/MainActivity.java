@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
         hlp.bottomMargin = UiKit.dp(this, 14);
         sheet.addView(handle, hlp);
 
-        TextView head = UiKit.text(this, "Tezkor bo'limlar", 18, UiKit.ink(this), true);
+        TextView head = UiKit.text(this, Lang.t(this, "Tezkor bo'limlar", "Quick sections"), 18, UiKit.ink(this), true);
         head.setPadding(UiKit.dp(this, 4), 0, 0, UiKit.dp(this, 12));
         sheet.addView(head);
 
@@ -233,7 +233,7 @@ public class MainActivity extends Activity {
             {"check", "So'rovnoma", "TAB:11"},
             {"file", "Shaxsiy reja", "TAB:6"},
             {"settings", "Parol", "https://lms.tmci.uz/profile/password"},
-            {"bell", "FAQ", "TAB:12"},
+            {"settings", Lang.isEn(this) ? "Til: UZ" : "Lang: EN", "LANG_TOGGLE"},
             {"logout", "Qayta kirish", "LOGIN"}
         };
 
@@ -265,6 +265,7 @@ public class MainActivity extends Activity {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             hideMenu();
             if (it[2].startsWith("TAB:")) selectTab(Integer.parseInt(it[2].substring(4)), true);
+            else if ("LANG_TOGGLE".equals(it[2])) { Lang.toggle(this); recreate(); }
             else if ("LOGIN".equals(it[2])) openLoginOnce();
             else openPortal(it[2], false);
         });
@@ -402,14 +403,14 @@ public class MainActivity extends Activity {
 
         LinearLayout t1 = UiKit.card(this, 14, 14);
         t1.setOnClickListener(v -> selectTab(1, true));
-        t1.addView(UiKit.text(this, "BUGUN", 10, UiKit.muted(this), true));
-        t1.addView(UiKit.text(this, todayItems.size() + " dars", 22, UiKit.ink(this), true));
+        t1.addView(UiKit.text(this, Lang.t(this, "BUGUN", "TODAY"), 10, UiKit.muted(this), true));
+        t1.addView(UiKit.text(this, todayItems.size() + Lang.t(this, " dars", " classes"), 22, UiKit.ink(this), true));
         rightCol.addView(t1, UiKit.vParams(UiKit.dp(this, 10)));
 
         LinearLayout t2 = UiKit.card(this, 14, 14);
         t2.setOnClickListener(v -> selectTab(2, true));
-        t2.addView(UiKit.text(this, "MODULLAR", 10, UiKit.muted(this), true));
-        t2.addView(UiKit.text(this, courseItems.size() + " fan", 22, UiKit.brand(this), true));
+        t2.addView(UiKit.text(this, Lang.t(this, "MODULLAR", "MODULES"), 10, UiKit.muted(this), true));
+        t2.addView(UiKit.text(this, courseItems.size() + Lang.t(this, " fan", " courses"), 22, UiKit.brand(this), true));
         rightCol.addView(t2);
 
         bento.addView(rightCol, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -418,10 +419,10 @@ public class MainActivity extends Activity {
         // Centered Quick Action Circles
         LinearLayout qa = new LinearLayout(this);
         qa.setOrientation(LinearLayout.HORIZONTAL);
-        qa.addView(quickBtn(R.drawable.ic_calendar, "Jadval", () -> selectTab(1, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qa.addView(quickBtn(R.drawable.ic_book, "Fanlar", () -> selectTab(2, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qa.addView(quickBtn(R.drawable.ic_award, "Baholar", () -> selectTab(3, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        qa.addView(quickBtn(R.drawable.ic_user, "Profil", () -> selectTab(5, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_calendar, Lang.t(this, "Jadval", "Schedule"), () -> selectTab(1, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_book, Lang.t(this, "Fanlar", "Courses"), () -> selectTab(2, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_award, Lang.t(this, "Baholar", "Grades"), () -> selectTab(3, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qa.addView(quickBtn(R.drawable.ic_user, Lang.t(this, "Profil", "Profile"), () -> selectTab(5, true)), new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         content.addView(qa, UiKit.vParams(UiKit.dp(this, 18)));
 
         // Next Class Spotlight
@@ -434,7 +435,7 @@ public class MainActivity extends Activity {
             spot.setBackground(UiKit.ripple(this, UiKit.spotlightBg(this, 24)));
             spot.setPadding(UiKit.dp(this, 20), UiKit.dp(this, 18), UiKit.dp(this, 20), UiKit.dp(this, 18));
             spot.setOnClickListener(v -> selectTab(1, true));
-            spot.addView(UiKit.text(this, "KEYINGI DARS  \u00B7  " + tm, 10.5f, Color.parseColor("#FECDD3"), true));
+            spot.addView(UiKit.text(this, Lang.t(this, "KEYINGI DARS  \u00B7  ", "NEXT CLASS  \u00B7  ") + tm, 10.5f, Color.parseColor("#FECDD3"), true));
             TextView sbTv = UiKit.text(this, sb, 19, Color.WHITE, true);
             sbTv.setPadding(0, UiKit.dp(this, 6), 0, 0);
             spot.addView(sbTv);
@@ -456,9 +457,9 @@ public class MainActivity extends Activity {
             ch.setOrientation(LinearLayout.HORIZONTAL);
             ch.setGravity(Gravity.CENTER_VERTICAL);
             ch.setPadding(UiKit.dp(this, 2), 0, UiKit.dp(this, 2), UiKit.dp(this, 10));
-            ch.addView(UiKit.text(this, "Faol fanlar", 16, UiKit.ink(this), true),
+            ch.addView(UiKit.text(this, Lang.t(this, "Faol fanlar", "Active courses"), 16, UiKit.ink(this), true),
                     new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            TextView all = UiKit.text(this, "Hammasi \u203A", 12, UiKit.brand(this), true);
+            TextView all = UiKit.text(this, Lang.t(this, "Hammasi \u203A", "See all \u203A"), 12, UiKit.brand(this), true);
             all.setOnClickListener(v -> selectTab(2, true));
             ch.addView(all);
             content.addView(ch);
@@ -502,7 +503,7 @@ public class MainActivity extends Activity {
             r.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout l = new LinearLayout(this);
             l.setOrientation(LinearLayout.VERTICAL);
-            l.addView(UiKit.text(this, "KONTRAKT HOLATI", 10, UiKit.muted(this), true));
+            l.addView(UiKit.text(this, Lang.t(this, "KONTRAKT HOLATI", "CONTRACT STATUS"), 10, UiKit.muted(this), true));
             l.addView(UiKit.text(this, contractMain, 19, UiKit.ink(this), true));
             r.addView(l, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             r.addView(UiKit.icon(this, R.drawable.ic_chevron, 18, UiKit.muted(this)));
@@ -515,13 +516,13 @@ public class MainActivity extends Activity {
         svcRow.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout payCard = UiKit.card(this, 14, 14);
         payCard.setOnClickListener(v -> selectTab(13, true));
-        payCard.addView(UiKit.text(this, "TO'LOVLAR", 10, UiKit.muted(this), true));
+        payCard.addView(UiKit.text(this, Lang.t(this, "TO'LOVLAR", "PAYMENTS"), 10, UiKit.muted(this), true));
         payCard.addView(UiKit.text(this, "Tarix & Cheklar", 13.5f, UiKit.ink(this), true));
         svcRow.addView(payCard, tileLp(8));
 
         LinearLayout certCard = UiKit.card(this, 14, 14);
         certCard.setOnClickListener(v -> selectTab(14, true));
-        certCard.addView(UiKit.text(this, "SERTIFIKAT", 10, UiKit.muted(this), true));
+        certCard.addView(UiKit.text(this, Lang.t(this, "SERTIFIKAT", "CERTIFICATES"), 10, UiKit.muted(this), true));
         certCard.addView(UiKit.text(this, "Transkript PDF", 13.5f, UiKit.ink(this), true));
         svcRow.addView(certCard, tileLp(0));
         content.addView(svcRow, UiKit.vParams(UiKit.dp(this, 8)));
