@@ -256,6 +256,7 @@ public class PortalActivity extends Activity {
             }
         });
 
+        if (!getIntent().getBooleanExtra("force_web", false) && startUrl != null && startUrl.contains("/student/my-course/calendar/") && !startUrl.contains("/test/") && !startUrl.contains("/resource/")) { Intent ci = new Intent(this, CourseDetailActivity.class); ci.putExtra("url", startUrl); startActivity(ci); finish(); return; }
         webView.loadUrl(startUrl);
     }
 

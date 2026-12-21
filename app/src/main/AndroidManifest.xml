@@ -37,5 +37,6 @@
             android:name=".ClassReminderReceiver"
             android:exported="false" />
 
+            <activity android:name=".CourseDetailActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" />
     </application>
 </manifest>
