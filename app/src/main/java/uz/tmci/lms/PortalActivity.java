@@ -6,17 +6,21 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
@@ -28,6 +32,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -47,13 +52,20 @@ public class PortalActivity extends Activity {
     private static final String KEY_AUTO = "auto_login";
     private static final String KEY_OTA_CSS = "ota_css";
 
+    private static final int BG_DARK = Color.parseColor("#09090D");
+    private static final int BG_CARD = Color.parseColor("#13131C");
+    private static final int BORDER = Color.parseColor("#252536");
+    private static final int ACCENT = Color.parseColor("#F43F5E");
+    private static final int TEXT = Color.parseColor("#F8FAFC");
+
     private WebView webView;
     private ProgressBar progressBar;
     private SharedPreferences prefs;
     private ValueCallback<Uri[]> filePathCallback;
     private PermissionRequest pendingPermissionRequest;
     private boolean returnOnDashboard = false;
-    private long lastAutoLoginAt = 0;
+    private boolean dashboardReturned = false;
+    private boolean autoLoginAttempted = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private class CredBridge {
@@ -79,82 +91,92 @@ public class PortalActivity extends Activity {
         }
     }
 
-    private boolean isSystemDark() {
-        int mode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
-        return mode == Configuration.UI_MODE_NIGHT_YES;
-    }
-
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+
         String startUrl = getIntent().getStringExtra(EXTRA_URL);
+        if (startUrl == null || startUrl.isEmpty()) {
+            startUrl = getIntent().getStringExtra("url");
+        }
         if (startUrl == null || startUrl.isEmpty()) {
             startUrl = "https://lms.tmci.uz/student/schedule";
         }
         returnOnDashboard = getIntent().getBooleanExtra(EXTRA_RETURN_ON_DASHBOARD, false);
 
-        boolean dark = isSystemDark();
-        int bgColor = dark ? Color.parseColor("#0B0D17") : Color.parseColor("#F1F5F9");
-
-        getWindow().setStatusBarColor(bgColor);
-        getWindow().setNavigationBarColor(bgColor);
-        if (!dark) {
-            int flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            }
-            getWindow().getDecorView().setSystemUiVisibility(flags);
+        if (!getIntent().getBooleanExtra("force_web", false)
+                && startUrl.contains("/student/my-course/calendar/")
+                && !startUrl.contains("/test/")
+                && !startUrl.contains("/resource/")) {
+            Intent ci = new Intent(this, CourseDetailActivity.class);
+            ci.putExtra("url", startUrl);
+            startActivity(ci);
+            finish();
+            return;
         }
+
+        getWindow().setStatusBarColor(BG_DARK);
+        getWindow().setNavigationBarColor(BG_DARK);
 
         FrameLayout root = new FrameLayout(this);
         root.setFitsSystemWindows(true);
-        root.setBackgroundColor(bgColor);
+        root.setBackgroundColor(BG_DARK);
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        // Minimal native top bar with back to Native Dashboard
+        // Obsidian & Crimson top bar
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setBackgroundColor(Color.parseColor("#881337"));
-        topBar.setPadding(dp(8), 0, dp(12), 0);
+        topBar.setBackgroundColor(BG_CARD);
+        topBar.setPadding(dp(12), dp(8), dp(12), dp(8));
 
-        TextView back = new TextView(this);
-        back.setText("←");
-        back.setTextColor(Color.WHITE);
-        back.setTextSize(22);
-        back.setGravity(Gravity.CENTER);
+        ImageView back = new ImageView(this);
+        back.setImageResource(R.drawable.ic_chevron);
+        back.setRotation(180f);
+        back.setColorFilter(TEXT);
+        back.setPadding(dp(10), dp(10), dp(10), dp(10));
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(BG_DARK);
+        btnBg.setCornerRadius(dp(12));
+        btnBg.setStroke(dp(1), BORDER);
+        back.setBackground(btnBg);
         back.setOnClickListener(v -> finish());
-        topBar.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        topBar.addView(back, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         TextView title = new TextView(this);
         title.setText("TMCI LMS");
-        title.setTextColor(Color.WHITE);
-        title.setTextSize(16);
-        topBar.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        title.setTextColor(TEXT);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tLp.leftMargin = dp(12);
+        topBar.addView(title, tLp);
 
-        col.addView(topBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        col.addView(topBar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setMax(100);
         progressBar.setVisibility(View.GONE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.parseColor("#9F1239")));
+            progressBar.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         }
-        col.addView(progressBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
+        col.addView(progressBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(2)));
 
         webView = new WebView(this);
+        webView.setBackgroundColor(BG_DARK);
         webView.setVerticalScrollBarEnabled(false);
         col.addView(webView, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         root.addView(col, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-        ));
+                FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
 
         WebSettings s = webView.getSettings();
@@ -170,14 +192,27 @@ public class PortalActivity extends Activity {
 
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
-        cm.setAcceptThirdPartyCookies(webView, true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cm.setAcceptThirdPartyCookies(webView, true);
+        }
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                String url = uri.toString();
                 String scheme = uri.getScheme();
                 if ("http".equals(scheme) || "https".equals(scheme)) {
+                    if (!getIntent().getBooleanExtra("force_web", false)
+                            && url.contains("/student/my-course/calendar/")
+                            && !url.contains("/test/")
+                            && !url.contains("/resource/")) {
+                        Intent ci = new Intent(PortalActivity.this, CourseDetailActivity.class);
+                        ci.putExtra("url", url);
+                        startActivity(ci);
+                        finish();
+                        return true;
+                    }
                     return false;
                 }
                 try {
@@ -197,9 +232,15 @@ public class PortalActivity extends Activity {
                 progressBar.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
                 injectCleanCss();
-                if (url != null && url.contains("/dashboard") && returnOnDashboard) {
-                    setResult(RESULT_OK);
-                    finish();
+
+                if (url != null && url.contains("/dashboard") && !url.contains("/auth/") && returnOnDashboard && !dashboardReturned) {
+                    dashboardReturned = true;
+                    CookieManager.getInstance().flush();
+                    handler.postDelayed(() -> {
+                        CookieManager.getInstance().flush();
+                        setResult(RESULT_OK);
+                        finish();
+                    }, 350);
                     return;
                 }
                 handleLoginPage(url);
@@ -246,17 +287,13 @@ public class PortalActivity extends Activity {
             }
         });
 
-        webView.setDownloadListener(new DownloadListener() {
-            @Override
-            public void onDownloadStart(String url, String ua, String cd, String mt, long len) {
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-                } catch (Exception ignored) {
-                }
+        webView.setDownloadListener((url, ua, cd, mt, len) -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception ignored) {
             }
         });
 
-        if (!getIntent().getBooleanExtra("force_web", false) && startUrl != null && startUrl.contains("/student/my-course/calendar/") && !startUrl.contains("/test/") && !startUrl.contains("/resource/")) { Intent ci = new Intent(this, CourseDetailActivity.class); ci.putExtra("url", startUrl); startActivity(ci); finish(); return; }
         webView.loadUrl(startUrl);
     }
 
@@ -267,11 +304,6 @@ public class PortalActivity extends Activity {
                 + "var s=document.getElementById('tmci-clean');"
                 + "if(!s){s=document.createElement('style');s.id='tmci-clean';document.head.appendChild(s);}"
                 + "s.textContent=" + JSONObject.quote(css) + ";"
-                + "var m=[['Bosh sahifa','Asosiy'],['Dars jadvali','Jadval'],['Mening fanlarim','Fanlar'],['Mening baholarim','Baholar']];"
-                + "document.querySelectorAll('nav[aria-label=\"Menyu\"] a span, nav[aria-label=\"Menyu\"] button span').forEach(function(el){"
-                + "  var t=(el.textContent||'').trim();"
-                + "  for(var i=0;i<m.length;i++){if(t===m[i][0]){el.textContent=m[i][1];break;}}"
-                + "});"
                 + "})();";
         webView.evaluateJavascript(js, null);
     }
@@ -281,6 +313,7 @@ public class PortalActivity extends Activity {
         String lower = url.toLowerCase();
         if (!lower.contains("login") && !lower.contains("signin")) return;
 
+        // Always attach credential listener for manual logins
         String capJs = "(function(){"
                 + "if(window.__tmciCap)return;window.__tmciCap=true;"
                 + "document.addEventListener('submit',function(){"
@@ -291,24 +324,37 @@ public class PortalActivity extends Activity {
                 + "})();";
         webView.evaluateJavascript(capJs, null);
 
+        // Only try auto-login ONCE per activity launch (prevents double-submit / loops)
+        if (autoLoginAttempted) return;
         if (!prefs.getBoolean(KEY_AUTO, false)) return;
         String user = prefs.getString(KEY_USER, "");
         String pass = prefs.getString(KEY_PASS, "");
         if (user.isEmpty() || pass.isEmpty()) return;
 
-        long now = System.currentTimeMillis();
-        if (now - lastAutoLoginAt < 12000) return;
-        lastAutoLoginAt = now;
+        autoLoginAttempted = true;
 
+        // Fill credentials and wait for reCAPTCHA v3 before submitting
         String js = "(function(){"
+                + "if(window.__tmciAutoDone)return;window.__tmciAutoDone=true;"
                 + "var p=document.querySelector('input[type=\"password\"]');"
                 + "var u=document.querySelector('input[type=\"email\"],input[name*=\"email\" i],input[name*=\"login\" i],input[name*=\"user\" i],input[type=\"text\"]');"
                 + "if(!u||!p)return;"
-                + "u.value=" + JSONObject.quote(user) + ";u.dispatchEvent(new Event('input',{bubbles:true}));"
-                + "p.value=" + JSONObject.quote(pass) + ";p.dispatchEvent(new Event('input',{bubbles:true}));"
+                + "u.value=" + JSONObject.quote(user) + ";u.dispatchEvent(new Event('input',{bubbles:true}));u.dispatchEvent(new Event('change',{bubbles:true}));"
+                + "p.value=" + JSONObject.quote(pass) + ";p.dispatchEvent(new Event('input',{bubbles:true}));p.dispatchEvent(new Event('change',{bubbles:true}));"
                 + "var rem=document.querySelector('input[type=\"checkbox\"]');if(rem&&!rem.checked)rem.click();"
-                + "var btn=document.querySelector('button[type=\"submit\"],input[type=\"submit\"]');"
-                + "if(btn)setTimeout(function(){btn.click();},150);"
+                + "var tries=0;"
+                + "var submitWhenReady=function(){"
+                + "  var btn=document.querySelector('button[type=\"submit\"],input[type=\"submit\"]');"
+                + "  if(!btn)return;"
+                + "  if(window.grecaptcha&&window.grecaptcha.ready){"
+                + "    window.grecaptcha.ready(function(){btn.click();});"
+                + "  }else if(tries<8){"
+                + "    tries++;setTimeout(submitWhenReady,250);"
+                + "  }else{"
+                + "    btn.click();"
+                + "  }"
+                + "};"
+                + "setTimeout(submitWhenReady,400);"
                 + "})();";
         webView.evaluateJavascript(js, null);
     }
