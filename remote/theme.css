@@ -1,12 +1,27 @@
-html,body{background:#09090D!important;color:#F8FAFC!important;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif!important;}
+html,body{background:#09090D!important;color:#F8FAFC!important;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif!important;margin:0!important;}
 .ny-snow,[data-ny-snow],[data-ny-fireworks],.ny-bokeh{display:none!important;}
-.grecaptcha-badge{opacity:0.22!important;transform:scale(0.8);transform-origin:bottom right;}
+.grecaptcha-badge{opacity:0.15!important;transform:scale(0.75);transform-origin:bottom right;}
 ::-webkit-scrollbar{display:none!important;}
-.auth-card,.login-card,form{color:#F8FAFC!important;}
-main,section,.card{background-color:#13131C!important;border-color:#252536!important;border-radius:20px!important;box-shadow:0 12px 32px rgba(0,0,0,0.45)!important;}
-input[type="text"],input[type="email"],input[type="password"]{background:#1C1C28!important;color:#F8FAFC!important;border:1px solid #252536!important;border-radius:14px!important;padding:12px 14px!important;}
-input:focus{border-color:#F43F5E!important;outline:none!important;}
-button[type="submit"],input[type="submit"]{background:#F43F5E!important;color:#FFFFFF!important;border:none!important;border-radius:14px!important;font-weight:700!important;padding:13px 16px!important;}
+
+/* Hide website chrome (header, sidebar, bottom nav) inside app WebView */
+header,nav[aria-label="Menyu"],aside#sp-sidebar,#sp-backdrop{display:none!important;}
+main#sp-main{padding:12px!important;margin:0!important;background:#09090D!important;}
+
+/* Force white cards/wrappers to Obsidian dark */
+.bg-white,.bg-surface,.bg-page,.card,.auth-card,.login-card,[class*="bg-white"]{background:#13131C!important;color:#F8FAFC!important;border-color:#252536!important;}
+[class*="shadow"]{box-shadow:0 10px 30px rgba(0,0,0,0.45)!important;}
+
+/* Clean Login Inputs & remove ugly square focus ring */
+input[type="text"],input[type="email"],input[type="password"]{background:#1C1C28!important;color:#F8FAFC!important;border:1.5px solid #2A2A3D!important;border-radius:14px!important;padding:13px 14px!important;outline:none!important;box-shadow:none!important;}
+input[type="text"]:focus,input[type="email"]:focus,input[type="password"]:focus{border-color:#F43F5E!important;outline:none!important;box-shadow:0 0 0 2px rgba(244,63,94,0.22)!important;}
+.input-group,.form-control{background:#1C1C28!important;border-color:#2A2A3D!important;border-radius:14px!important;color:#F8FAFC!important;}
+.input-group-text,.input-group button,.btn-outline-secondary,.btn-light,.dropdown-toggle{background:#1C1C28!important;color:#F8FAFC!important;border:1px solid #2A2A3D!important;border-radius:12px!important;}
+
+/* Buttons */
+button[type="submit"],input[type="submit"],.btn-primary,.bg-ruby{background:#F43F5E!important;color:#FFFFFF!important;border:none!important;border-radius:14px!important;font-weight:700!important;}
 a{color:#FB7185!important;}
-label,p,span{color:#CBD5E1!important;}
-h1,h2,h3{color:#F8FAFC!important;}
+label,p,span,small{color:#CBD5E1!important;}
+h1,h2,h3,h4{color:#F8FAFC!important;}
+
+/* Face Verification modal polish */
+video{border-radius:18px!important;object-fit:cover!important;border:2px solid #F43F5E!important;background:#000!important;}
