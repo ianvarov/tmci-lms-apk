@@ -10,8 +10,8 @@ android {
         applicationId "uz.tmci.lms"
         minSdk 24
         targetSdk 34
-        versionCode 18
-        versionName "7.5"
+        versionCode 19
+        versionName "7.6"
     }
 
     signingConfigs {

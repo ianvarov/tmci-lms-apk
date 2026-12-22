@@ -234,6 +234,32 @@ public class PortalActivity extends Activity {
                 progressBar.setVisibility(View.GONE);
                 CookieManager.getInstance().flush();
                 injectCleanCss();
+        webView.evaluateJavascript(
+            "(function(){" +
+            "if(document.getElementById('tmci-v76-fix'))return;" +
+            "var s=document.createElement('style');" +
+            "s.id='tmci-v76-fix';" +
+            "s.textContent='" +
+            "html,body,main,#sp-main,.sp-main,.sp-content,.sp-wrap,.container,.container-fluid,.sp-container,[class*=\"max-w-\"]{" +
+            "background:#09090D!important;border:none!important;border-left:none!important;border-right:none!important;" +
+            "box-shadow:none!important;margin-left:0!important;margin-right:0!important;max-width:100%!important;" +
+            "width:100%!important;border-radius:0!important;}" +
+            "body{padding:12px!important;overflow-x:hidden!important;}" +
+            "#faceVerificationSection,#result,#result .sp-card{" +
+            "background:#09090D!important;border:none!important;box-shadow:none!important;" +
+            "padding-left:0!important;padding-right:0!important;margin-left:0!important;margin-right:0!important;" +
+            "width:100%!important;max-width:100%!important;}" +
+            ".alert-success,[role=\"alert\"]{" +
+            "background:rgba(16,185,129,0.14)!important;border:1px solid rgba(16,185,129,0.35)!important;" +
+            "color:#34D399!important;border-radius:16px!important;}" +
+            "';" +
+            "document.head.appendChild(s);" +
+            "if(!window.__tmciCloseTimer){" +
+            "window.__tmciCloseTimer=setInterval(function(){" +
+            "var t=(document.body&&document.body.innerText)||'';" +
+            "if(/check-in successful/i.test(t)){clearInterval(window.__tmciCloseTimer);setTimeout(function(){window.location.href='tmci://checkin-done';},900);}" +
+            "},400);}" +
+            "})();", null);
                 if (getIntent().getBooleanExtra("auto_checkin", false)) {
                     String hidePageJs = "(function(){"
                             + "var st=document.getElementById('tmci-checkin-only');"
